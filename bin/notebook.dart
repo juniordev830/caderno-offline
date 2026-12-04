@@ -113,7 +113,7 @@ class Notebook {
     }
     final content = file.readAsStringSync(encoding: utf8);
     _validateContent(content);
-    final id = file.uri.pathSegments.last.replaceFirst(RegExp(r'\.md$'), '');
+    final id = _fileId(file);
     return NoteRecord(
       id, titleFor(id, content), content, extractTags(content),
       file.lastModifiedSync().toUtc(),
@@ -125,18 +125,27 @@ class Notebook {
     return _record(_file(id));
   }
 
-  List<NoteRecord> list() {
+  String _fileId(File file) =>
+      file.uri.pathSegments.last.replaceFirst(RegExp(r'\.md$'), '');
+
+  /// Inventory valid note filenames without opening their contents.
+  Map<String, File> _noteFiles() {
     _checkFolder();
-    final notes = <NoteRecord>[];
+    final files = <String, File>{};
     for (final entry in folder.listSync(followLinks: false)) {
-      if (entry is! File || !entry.path.toLowerCase().endsWith('.md')) continue;
-      final id = entry.uri.pathSegments.last.replaceFirst(RegExp(r'\.md$'), '');
+      if (entry is! File || !entry.path.endsWith('.md')) continue;
+      final id = _fileId(entry);
       if (!_idPattern.hasMatch(id)) continue;
-      notes.add(_record(entry));
-      if (notes.length > maxNotes) {
+      files[id] = entry;
+      if (files.length > maxNotes) {
         throw const FormatException('Limite de 10000 notas excedido');
       }
     }
+    return files;
+  }
+
+  List<NoteRecord> list() {
+    final notes = _noteFiles().values.map(_record).toList();
     notes.sort((a, b) => a.id.compareTo(b.id));
     return notes;
   }
@@ -158,7 +167,7 @@ class Notebook {
     _checkFolder();
     final file = _file(id);
     if (_existsRegular(file)) throw const FormatException('Nota já existe');
-    if (list().length >= maxNotes) {
+    if (_noteFiles().length >= maxNotes) {
       throw const FormatException('Limite de notas atingido');
     }
     _writeAtomic(file, content);
@@ -267,10 +276,10 @@ class Notebook {
       }
       incoming[id] = content;
     }
-    final existing = list().map((note) => note.id).toSet();
+    final existing = _noteFiles();
     // With overwrite enabled, collisions replace notes but new IDs still
     // count toward the hard cap. Validate capacity before writing any file.
-    final newNotes = incoming.keys.where((id) => !existing.contains(id)).length;
+    final newNotes = incoming.keys.where((id) => !existing.containsKey(id)).length;
     if (existing.length + newNotes > maxNotes) {
       throw const FormatException('Backup excede limite de notas');
     }
