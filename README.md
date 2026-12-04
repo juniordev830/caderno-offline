@@ -22,11 +22,11 @@ dart run bin/main.dart examples/notas engenharia
 dart run bin/main.dart --self-test
 ```
 
-Os testes cobrem invariantes e entradas inválidas. A preparação local não dispõe deste runtime; o workflow em `.github/workflows/ci.yml` executa a validação no GitHub Actions. O resultado de cada execução está na aba Actions, associado ao commit.
+Execute também `dart analyze bin` para verificar o código. O GitHub Actions repete as duas verificações com Dart 3.5.4.
 
 ## Organização e limites
 
-Código e exemplos: `bin/main.dart e examples/notas/`. Os dados de exemplo são fictícios. As funções de domínio são separadas da leitura de argumentos no mesmo arquivo para manter a primeira versão pequena e revisável.
+A interface de linha de comando está em `bin/main.dart`, as operações do caderno em `bin/notebook.dart` e os cenários de teste em `bin/notebook_test.dart`. Os dados de `examples/notas/` são fictícios.
 
 Busca apenas a pasta imediata e ignora maiúsculas e acentos do português. Por exemplo, `programacao` encontra `Programação`.
 
@@ -66,7 +66,7 @@ Os IDs aceitam apenas letras, números, hífen e underscore. Caminhos com `../`,
 links simbólicos e arquivos não Markdown são rejeitados ou ignorados.
 A gravação usa arquivo temporário e renomeação atômica. O backup JSON
 verifica todos os registros antes de iniciar a importação e não sobrescreve
-notas existentes por padrão.
+notas existentes por padrão. Para conferir a capacidade, criação e importação contam os arquivos de notas sem abrir seu conteúdo. Uma nota ilegível não impede gravar outra, continua contando para o limite e não é sobrescrita. A leitura, a listagem e a exportação ainda sinalizam o problema.
 
 **Limitações:** armazenamento local, sem sincronização remota, autenticação
 ou criptografia. Até 1 MB por nota e 10 mil notas por caderno; a busca

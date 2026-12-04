@@ -276,6 +276,28 @@ int runNotebookTests() {
     ensure(book.read('a').content == 'novo', 'Colisão não substituída');
   }));
 
+  scenario('criação e importação não reabrem notas sem relação', () =>
+      withBook((book, folder) {
+    final broken = File(folder.path + '/ilegivel.md')
+      ..writeAsBytesSync([0xFF, 0xFE, 0xFF]);
+    final initialBytes = broken.readAsBytesSync();
+    ensure(book.create('nova', '# Nova').content == '# Nova',
+      'A nota inválida não deve bloquear nova gravação');
+    final backup = jsonEncode({'version': 1, 'notes': [
+      {'id': 'restaurada', 'content': '# Restaurada'}
+    ]});
+    ensure(book.importJson(backup) == 1, 'A restauração foi bloqueada');
+    ensure(book.read('restaurada').content == '# Restaurada', 'Nota não restaurada');
+    fails(() => book.list());
+    fails(() => book.create('ilegivel', 'não sobrescrever'));
+    final collision = jsonEncode({'version': 1, 'notes': [
+      {'id': 'ilegivel', 'content': 'não sobrescrever'}
+    ]});
+    fails(() => book.importJson(collision));
+    ensure(broken.readAsBytesSync().join(',') == initialBytes.join(','),
+      'Nota inválida existente foi modificada');
+  }));
+
   scenario('pasta ausente é rejeitada', () => withBook((book, folder) {
     folder.deleteSync();
     fails(() => book.list());
