@@ -1,0 +1,15 @@
+# Prévia de importação de notas
+
+Antes de restaurar um backup JSON v1, é útil saber se ele cabe no
+caderno e se conflita com notas existentes.
+
+- `--notes-import-preview PASTA BACKUP` valida a entrada com as mesmas
+  regras da importação e retorna apenas contagens de notas totais, novas
+  e em conflito, mais a decisão de capacidade e permissão para importar.
+- Um backup bem formado com colisões ou acima da capacidade resulta em
+  `can_import: false`. Arquivo ou esquema inválido continua sendo erro.
+- A prévia não grava nada nem mostra IDs ou texto de notas. Não é uma
+  reserva: a importação efetiva repete a validação no estado atual.
+- O fluxo existente de importação mantém sua política de não substituir
+  notas por padrão. A opção de biblioteca para substituição explícita
+  também mantém a semântica anterior.
