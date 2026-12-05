@@ -257,7 +257,7 @@ class Notebook {
     });
   }
 
-  int importJson(String source, {bool overwrite = false}) {
+  (Map<String, String>, int, int, bool) _inspectImport(String source) {
     _checkFolder();
     final data = jsonDecode(source.startsWith('\uFEFF') ? source.substring(1) : source);
     if (data is! Map || data['version'] != 1 || data['notes'] is! List) {
@@ -280,13 +280,33 @@ class Notebook {
     // With overwrite enabled, collisions replace notes but new IDs still
     // count toward the hard cap. Validate capacity before writing any file.
     final newNotes = incoming.keys.where((id) => !existing.containsKey(id)).length;
-    if (existing.length + newNotes > maxNotes) {
+    final withinCapacity = existing.length + newNotes <= maxNotes;
+    var conflicts = 0;
+    for (final id in incoming.keys) {
+      if (_existsRegular(_file(id))) conflicts++;
+    }
+    return (incoming, newNotes, conflicts, withinCapacity);
+  }
+
+  /// Validate a backup without changing the notebook or disclosing note content.
+  Map<String, Object> previewImportJson(String source) {
+    final (incoming, newNotes, conflicts, withinCapacity) = _inspectImport(source);
+    return {
+      'total_notes': incoming.length,
+      'new_notes': newNotes,
+      'conflicts': conflicts,
+      'within_capacity': withinCapacity,
+      'can_import': withinCapacity && conflicts == 0,
+    };
+  }
+
+  int importJson(String source, {bool overwrite = false}) {
+    final (incoming, _, conflicts, withinCapacity) = _inspectImport(source);
+    if (!withinCapacity) {
       throw const FormatException('Backup excede limite de notas');
     }
-    for (final id in incoming.keys) {
-      if (_existsRegular(_file(id)) && !overwrite) {
-        throw const FormatException('Backup conflita com nota existente');
-      }
+    if (conflicts > 0 && !overwrite) {
+      throw const FormatException('Backup conflita com nota existente');
     }
     for (final entry in incoming.entries) {
       _writeAtomic(_file(entry.key), entry.value);

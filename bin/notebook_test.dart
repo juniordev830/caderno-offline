@@ -199,6 +199,34 @@ int runNotebookTests() {
     ensure((backup['notes'] as List).length == 1, 'Conteúdo');
   }));
 
+  scenario('prévia distingue notas novas e conflitos sem gravar', () =>
+      withBook((book, folder) {
+    book.create('aula', '# Original');
+    final backup = jsonEncode({'version': 1, 'notes': [
+      {'id': 'aula', 'content': '# Outra versão'},
+      {'id': 'nova', 'content': '# Nova'},
+    ]});
+    final preview = book.previewImportJson(backup);
+    ensure(preview.length == 5 && preview['total_notes'] == 2 &&
+      preview['new_notes'] == 1 && preview['conflicts'] == 1 &&
+      preview['within_capacity'] == true && preview['can_import'] == false,
+      'Contagens ou decisão incorretas');
+    ensure(book.read('aula').content == '# Original' &&
+      folder.listSync().length == 1, 'Prévia gravou alterações');
+    fails(() => book.importJson(backup));
+  }));
+
+  scenario('prévia aprova backup novo sem alterar a pasta', () =>
+      withBook((book, folder) {
+    final backup = jsonEncode({'version': 1, 'notes': [
+      {'id': 'nova', 'content': '# Nova'},
+    ]});
+    ensure(book.previewImportJson(backup)['can_import'] == true, 'Backup inviável');
+    ensure(folder.listSync().isEmpty, 'Prévia gravou alterações');
+    ensure(book.importJson(backup) == 1, 'Importação divergiu da prévia');
+    fails(() => book.previewImportJson('{"version":2,"notes":[]}'));
+  }));
+
   scenario('importação restaura Unicode', () => withBook((book, folder) {
     book.create('cafe', '# Café\nAção');
     final backup = book.exportJson();
@@ -258,6 +286,9 @@ int runNotebookTests() {
       'id': 'new-$i', 'content': 'nota'
     });
     final backup = jsonEncode({'version': 1, 'notes': entries});
+    final preview = book.previewImportJson(backup);
+    ensure(preview['within_capacity'] == false && preview['can_import'] == false,
+      'Prévia ignorou o limite de notas');
     fails(() => book.importJson(backup, overwrite: true));
     ensure(book.read('original').content == 'conteúdo intocado',
       'A importação inválida alterou a nota original');

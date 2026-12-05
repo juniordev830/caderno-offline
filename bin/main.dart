@@ -60,6 +60,10 @@ void main(List<String> args) {
      book.delete(args[2]);
      print('Nota excluída');
      return;
+    case '--notes-import-preview':
+     if(args.length!=3) throw FormatException('Informe o backup JSON');
+     print(json.convert(book.previewImportJson(File(args[2]).readAsStringSync())));
+     return;
     case '--notes-import':
      if(args.length!=3) throw FormatException('Informe o backup JSON');
      print('Notas importadas: ' + book.importJson(File(args[2]).readAsStringSync()).toString());

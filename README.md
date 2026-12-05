@@ -55,6 +55,7 @@ dart run bin/main.dart --notes-search examples/notas engenharia
 dart run bin/main.dart --notes-tag examples/notas estudo
 dart run bin/main.dart --notes-stats examples/notas
 dart run bin/main.dart --notes-export examples/notas > backup.json
+dart run bin/main.dart --notes-import-preview examples/notas backup.json
 dart run bin/main.dart --notes-import examples/notas backup.json
 dart run bin/main.dart --notes-create examples/notas nova nota.md
 dart run bin/main.dart --notes-update examples/notas nova nota-editada.md
@@ -76,6 +77,13 @@ em caso de falha do sistema operacional.
 
 Os testes incluem busca, CRUD, Unicode, tags, paginação, backup, validação
 de entrada e proteção contra travessia de diretórios e links simbólicos.
+
+## Prévia de importação
+
+`--notes-import-preview` informa a quantidade de notas novas e em conflito,
+se o total cabe no caderno e se o backup pode ser importado sem sobrescrita.
+A prévia não devolve conteúdo nem altera arquivos. A importação real repete as
+verificações. Veja a [especificação da prévia](docs/SPEC-PREVIA-IMPORTACAO.md).
 
 ## Importação de backup com limite seguro
 
