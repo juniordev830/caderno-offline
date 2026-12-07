@@ -14,16 +14,68 @@ List<Map<String,String>> searchNotes(Directory folder,String query) {
  }
  results.sort((a,b)=>a['arquivo']!.compareTo(b['arquivo']!)); return results;
 }
+(int, int) parseSearchPage(List<String> options) {
+ final seen=<String>{};
+ var offset=0;
+ var limit=100;
+ for(var i=0; i<options.length; i+=2) {
+  final flag=options[i];
+  if((flag!='--offset' && flag!='--limit') || !seen.add(flag) ||
+      i+1>=options.length || !RegExp(r'^[0-9]+$').hasMatch(options[i+1])) {
+   throw const FormatException('Use --offset N e/ou --limit N sem repetir opções');
+  }
+  final value=int.tryParse(options[i+1]);
+  if(value==null) throw const FormatException('Paginação inválida');
+  if(flag=='--offset') offset=value;
+  if(flag=='--limit') limit=value;
+ }
+ return (offset, limit);
+}
+
+int testSearchCli(Directory temp) {
+ File('${temp.path}/a.md').writeAsStringSync('# Aula\nProgramação #estudo');
+ File('${temp.path}/b.md').writeAsStringSync('# Segunda nota\nProgramação #estudo');
+ var checks=0;
+ for(final command in ['--notes-search', '--notes-tag']) {
+  final term=command=='--notes-search' ? 'programacao' : 'estudo';
+  ProcessResult execute(List<String> options) => Process.runSync(
+   Platform.resolvedExecutable,
+   [Platform.script.toFilePath(), command, temp.path, term, ...options],
+  );
+  final original=execute([]);
+  final page=execute(['--offset','1','--limit','1']);
+  if(original.exitCode!=0 || page.exitCode!=0 ||
+      (jsonDecode(original.stdout as String) as List).length!=2 ||
+      (jsonDecode(page.stdout as String) as List).single['id']!='b') {
+   throw StateError('Paginação pela CLI falhou');
+  }
+  checks+=2;
+  for(final invalid in [
+   ['--limit','0'], ['--offset','-1'], ['--limit','1','--limit','2'],
+   ['--offset'], ['--unknown','1'], ['--limit','1001'],
+  ]) {
+   final result=execute(invalid);
+   if(result.exitCode!=2 || (result.stdout as String).isNotEmpty) {
+    throw StateError('Paginação inválida deveria falhar sem saída');
+   }
+   checks++;
+  }
+ }
+ return checks;
+}
+
 void main(List<String> args) {
  try {
   if(args.length==1 && args[0]=='--self-test') {
    final temp=Directory.systemTemp.createTempSync('caderno-');
+   var cliChecks=0;
    try {
     File('${temp.path}/a.md').writeAsStringSync('# Aula\nEstudo de Rust');
     File('${temp.path}/b.txt').writeAsStringSync('Rust');
     if(searchNotes(temp,'rust').length!=1 || searchNotes(temp,'ausente').isNotEmpty) throw StateError('Teste falhou');
+    cliChecks=testSearchCli(temp);
    } finally {temp.deleteSync(recursive:true);}
-   print('2 cenários originais + ' + runNotebookTests().toString() + ' cenários de notebook OK'); return;
+   print('2 cenários originais + ' + runNotebookTests().toString() + ' cenários de notebook + $cliChecks de CLI OK'); return;
   }
   if(args.isNotEmpty && args[0].startsWith('--notes-')) {
    if(args.length<2) throw FormatException('Informe a pasta do caderno');
@@ -40,12 +92,13 @@ void main(List<String> args) {
      print(book.exportJson());
      return;
     case '--notes-search':
-     if(args.length!=3) throw FormatException('Informe o termo de busca');
-     print(json.convert(book.search(args[2]).map((n)=>n.toJson()).toList()));
-     return;
     case '--notes-tag':
-     if(args.length!=3) throw FormatException('Informe a tag');
-     print(json.convert(book.search('',tag:args[2]).map((n)=>n.toJson()).toList()));
+     if(args.length<3) throw FormatException('Informe o termo de busca ou a tag');
+     final (offset, limit)=parseSearchPage(args.sublist(3));
+     final notes=args[0]=='--notes-search'
+       ? book.search(args[2],offset:offset,limit:limit)
+       : book.search('',tag:args[2],offset:offset,limit:limit);
+     print(json.convert(notes.map((n)=>n.toJson()).toList()));
      return;
     case '--notes-backlinks':
      if(args.length!=3) throw FormatException('Informe o ID da nota alvo');

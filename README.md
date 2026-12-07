@@ -53,6 +53,7 @@ dart run bin/main.dart --self-test
 dart run bin/main.dart --notes-list examples/notas
 dart run bin/main.dart --notes-search examples/notas engenharia
 dart run bin/main.dart --notes-tag examples/notas estudo
+dart run bin/main.dart --notes-search examples/notas engenharia --offset 0 --limit 20
 dart run bin/main.dart --notes-stats examples/notas
 dart run bin/main.dart --notes-export examples/notas > backup.json
 dart run bin/main.dart --notes-import-preview examples/notas backup.json
@@ -62,6 +63,9 @@ dart run bin/main.dart --notes-update examples/notas nova nota-editada.md
 dart run bin/main.dart --notes-read examples/notas nova
 dart run bin/main.dart --notes-delete examples/notas nova
 ```
+
+Busca e tag aceitam `--offset N` (a partir de 0) e `--limit N` (1 a 1000).
+Sem opções, retornam até 100 notas em ordem de ID.
 
 Os IDs aceitam apenas letras, números, hífen e underscore. Caminhos com `../`,
 links simbólicos e arquivos não Markdown são rejeitados ou ignorados.
