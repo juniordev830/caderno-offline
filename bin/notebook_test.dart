@@ -125,6 +125,26 @@ int runNotebookTests() {
     ensure(book.search('teste', offset: 99).isEmpty, 'Página vazia');
   }));
 
+  scenario('paginação conta só correspondências no meio de outras notas', () =>
+      withBook((book, folder) {
+    book.create('e', 'Ação #estudo');
+    book.create('d', 'Ação #trabalho');
+    book.create('c', 'Ação #estudo');
+    book.create('b', 'Outro assunto #estudo');
+    book.create('a', 'Ação #estudo');
+    final page = book.search('acao', tag: 'ESTUDO', offset: 1, limit: 2);
+    ensure(page.map((note) => note.id).join(',') == 'c,e', 'Página filtrada');
+    ensure(book.search('acao', tag: 'estudo', offset: 3).isEmpty,
+      'Não deve haver quarta correspondência');
+  }));
+
+  scenario('página preenchida não esconde nota ilegível', () =>
+      withBook((book, folder) {
+    book.create('a', 'teste');
+    File(folder.path + '/z.md').writeAsBytesSync([0xFF]);
+    fails(() => book.search('teste', limit: 1));
+  }));
+
   scenario('paginação inválida falha', () => withBook((book, folder) {
     fails(() => book.search('x', offset: -1));
     fails(() => book.search('x', limit: 0));
