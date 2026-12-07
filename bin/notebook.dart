@@ -204,15 +204,28 @@ class Notebook {
     if (term.isEmpty && (selectedTag == null || selectedTag.isEmpty)) {
       throw const FormatException('Informe termo ou tag');
     }
-    final matches = list().where((note) {
-      final textMatches = term.isEmpty ||
-          foldSearchText(note.content).contains(term);
-      final tagMatches = selectedTag == null || selectedTag.isEmpty ||
-          note.tags.contains(selectedTag);
-      return textMatches && tagMatches;
-    }).toList();
-    if (offset >= matches.length) return [];
-    return matches.skip(offset).take(limit).toList();
+    final files = _noteFiles();
+    final ids = files.keys.toList()..sort();
+    final page = <NoteRecord>[];
+    var remainingOffset = offset;
+    // Keep only the requested page, while still validating every note as before.
+    for (final id in ids) {
+      final note = _record(files[id]!);
+      if (page.length == limit) continue;
+      if (selectedTag != null && selectedTag.isNotEmpty &&
+          !note.tags.contains(selectedTag)) {
+        continue;
+      }
+      if (term.isNotEmpty && !foldSearchText(note.content).contains(term)) {
+        continue;
+      }
+      if (remainingOffset > 0) {
+        remainingOffset--;
+      } else {
+        page.add(note);
+      }
+    }
+    return page;
   }
 
   /// List notes linking to an existing note via [[id]] syntax.
