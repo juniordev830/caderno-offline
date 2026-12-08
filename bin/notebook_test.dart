@@ -212,6 +212,55 @@ int runNotebookTests() {
     ensure((stats['tags'] as Map)['estudo'] == 2, 'Frequência');
   }));
 
+  scenario('importação pode retomar notas idênticas sem alterar arquivos',
+      () => withBook((book, folder) {
+    const original = '# Nota fictícia\nTexto';
+    book.create('igual', original);
+    final sameFile = File(folder.path + '/igual.md');
+    sameFile.setLastModifiedSync(DateTime.utc(2001, 1, 2));
+    final stamp = sameFile.lastModifiedSync();
+    final backup = jsonEncode({
+      'version': 1,
+      'notes': [
+        {'id': 'igual', 'content': original},
+        {'id': 'nova', 'content': '# Outra nota fictícia'},
+      ],
+    });
+
+    fails(() => book.importJson(backup));
+    ensure(!File(folder.path + '/nova.md').existsSync(), 'Modo padrão continua estrito');
+    final preview = book.previewImportJson(backup, skipIdentical: true);
+    ensure(preview['total_notes'] == 2 && preview['new_notes'] == 1 &&
+      preview['identical_skipped'] == 1 && preview['conflicts'] == 0 &&
+      preview['can_import'] == true, 'Prévia distingue iguais e ausentes');
+    ensure(!File(folder.path + '/nova.md').existsSync(), 'Prévia não grava');
+    ensure(book.importJson(backup, skipIdentical: true) == 1, 'Grava só a nota nova');
+    ensure(book.importJson(backup, skipIdentical: true) == 0, 'Repetir não grava');
+    ensure(sameFile.lastModifiedSync() == stamp, 'Nota igual não foi regravada');
+    ensure(book.read('nova').content == '# Outra nota fictícia', 'Restaurou o conteúdo');
+    fails(() => book.importJson(backup, overwrite: true, skipIdentical: true));
+  }));
+
+  scenario('retomada recusa todo o backup se houver conteúdo diferente',
+      () => withBook((book, folder) {
+    book.create('igual', 'mesmo texto');
+    book.create('mudou', 'texto atual');
+    final backup = jsonEncode({
+      'version': 1,
+      'notes': [
+        {'id': 'nova', 'content': 'ausente'},
+        {'id': 'igual', 'content': 'mesmo texto'},
+        {'id': 'mudou', 'content': 'texto antigo'},
+      ],
+    });
+    final preview = book.previewImportJson(backup, skipIdentical: true);
+    ensure(preview['identical_skipped'] == 1 && preview['conflicts'] == 1 &&
+      preview['can_import'] == false, 'Conteúdo diferente continua em conflito');
+    fails(() => book.importJson(backup, skipIdentical: true));
+    ensure(!File(folder.path + '/nova.md').existsSync(), 'Conflito não grava nada');
+    ensure(book.read('mudou').content == 'texto atual', 'Conflito não sobrescreve');
+  }));
+
   scenario('exportação JSON é versionada', () => withBook((book, folder) {
     book.create('a', '# Nota');
     final backup = jsonDecode(book.exportJson()) as Map;

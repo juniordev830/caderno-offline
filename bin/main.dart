@@ -64,6 +64,45 @@ int testSearchCli(Directory temp) {
  return checks;
 }
 
+int testImportResumeCli(Directory temp) {
+ final notes=Directory('${temp.path}/retomada')..createSync();
+ final existing=File('${notes.path}/igual.md')..writeAsStringSync('# Nota fictícia');
+ existing.setLastModifiedSync(DateTime.utc(2001,1,2));
+ final originalStamp=existing.lastModifiedSync();
+ final backup=File('${temp.path}/backup.json')..writeAsStringSync(jsonEncode({
+  'version':1,
+  'notes':[
+   {'id':'igual','content':'# Nota fictícia'},
+   {'id':'nova','content':'# Outra nota fictícia'},
+  ],
+ }));
+ ProcessResult execute(String command,List<String> options) => Process.runSync(
+  Platform.resolvedExecutable,
+  [Platform.script.toFilePath(),command,notes.path,backup.path,...options],
+ );
+ final preview=execute('--notes-import-preview',['--skip-identical']);
+ final data=preview.exitCode==0 ? jsonDecode(preview.stdout as String) as Map : {};
+ if(data['identical_skipped']!=1 || data['new_notes']!=1 || data['can_import']!=true ||
+     (preview.stdout as String).contains('Nota fictícia') ||
+     File('${notes.path}/nova.md').existsSync()) {
+  throw StateError('Prévia de retomada pela CLI falhou');
+ }
+ final strict=execute('--notes-import',[]);
+ if(strict.exitCode!=2 || File('${notes.path}/nova.md').existsSync()) {
+  throw StateError('Importação sem opção precisa continuar estrita');
+ }
+ final imported=execute('--notes-import',['--skip-identical']);
+ if(imported.exitCode!=0 || (imported.stdout as String).trim()!='Notas importadas: 1' ||
+     existing.lastModifiedSync()!=originalStamp) {
+  throw StateError('Retomada não preservou a nota existente');
+ }
+ final repeated=execute('--notes-import',['--skip-identical']);
+ if(repeated.exitCode!=0 || (repeated.stdout as String).trim()!='Notas importadas: 0') {
+  throw StateError('Repetir a retomada não deve gravar notas');
+ }
+ return 4;
+}
+
 void main(List<String> args) {
  try {
   if(args.length==1 && args[0]=='--self-test') {
@@ -73,7 +112,7 @@ void main(List<String> args) {
     File('${temp.path}/a.md').writeAsStringSync('# Aula\nEstudo de Rust');
     File('${temp.path}/b.txt').writeAsStringSync('Rust');
     if(searchNotes(temp,'rust').length!=1 || searchNotes(temp,'ausente').isNotEmpty) throw StateError('Teste falhou');
-    cliChecks=testSearchCli(temp);
+    cliChecks=testSearchCli(temp)+testImportResumeCli(temp);
    } finally {temp.deleteSync(recursive:true);}
    print('2 cenários originais + ' + runNotebookTests().toString() + ' cenários de notebook + $cliChecks de CLI OK'); return;
   }
@@ -114,12 +153,17 @@ void main(List<String> args) {
      print('Nota excluída');
      return;
     case '--notes-import-preview':
-     if(args.length!=3) throw FormatException('Informe o backup JSON');
-     print(json.convert(book.previewImportJson(File(args[2]).readAsStringSync())));
-     return;
     case '--notes-import':
-     if(args.length!=3) throw FormatException('Informe o backup JSON');
-     print('Notas importadas: ' + book.importJson(File(args[2]).readAsStringSync()).toString());
+     final skipIdentical=args.length==4 && args[3]=='--skip-identical';
+     if(args.length!=3 && !skipIdentical) {
+      throw const FormatException('Informe o backup JSON e, se desejar, --skip-identical');
+     }
+     final source=File(args[2]).readAsStringSync();
+     if(args[0]=='--notes-import-preview') {
+      print(json.convert(book.previewImportJson(source,skipIdentical:skipIdentical)));
+     } else {
+      print('Notas importadas: ' + book.importJson(source,skipIdentical:skipIdentical).toString());
+     }
      return;
     case '--notes-create':
     case '--notes-update':
