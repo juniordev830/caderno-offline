@@ -155,6 +155,45 @@ int testExportRoundTripCli(Directory temp) {
  return 5;
 }
 
+int testMarkdownSourceCli(Directory temp) {
+ final notes=Directory('${temp.path}/markdown-local')..createSync();
+ final source=File('${temp.path}/arquivo-ficticio.md');
+ final target=File('${notes.path}/exemplo.md');
+ ProcessResult execute(String command,String id) => Process.runSync(
+  Platform.resolvedExecutable,
+  [Platform.script.toFilePath(),command,notes.path,id,source.path],
+ );
+ void verifySaved(String command,String markdown) {
+  final raw=utf8.encode(markdown);
+  source.writeAsBytesSync(raw);
+  final result=execute(command,'exemplo');
+  if(result.exitCode!=0 ||
+      base64Encode(target.readAsBytesSync())!=base64Encode(raw)) {
+   throw StateError('A CLI não preservou os bytes do Markdown em $command');
+  }
+  final shown=jsonDecode(result.stdout as String) as Map;
+  if(shown['content']!=markdown.substring(1)) {
+   throw StateError('O BOM não deve aparecer no conteúdo exibido pela CLI');
+  }
+ }
+
+ verifySaved('--notes-create','\uFEFF# Nota fictícia\r\nPrimeira versão\r\n');
+ verifySaved('--notes-update','\uFEFF# Nota fictícia\r\nSegunda versão\r\n');
+ final saved=base64Encode(target.readAsBytesSync());
+ final oversized=[0xEF,0xBB,0xBF,...List<int>.filled(Notebook.maxNoteBytes-2,0x61)];
+ for(final invalid in [oversized,[0xC3,0x28]]) {
+  source.writeAsBytesSync(invalid);
+  final update=execute('--notes-update','exemplo');
+  final create=execute('--notes-create','nova');
+  if(update.exitCode!=2 || create.exitCode!=2 ||
+      base64Encode(target.readAsBytesSync())!=saved ||
+      File('${notes.path}/nova.md').existsSync()) {
+   throw StateError('Markdown inadequado foi aceito ou alterou as notas');
+  }
+ }
+ return 4;
+}
+
 void main(List<String> args) {
  try {
   if(args.length==1 && args[0]=='--self-test') {
@@ -164,7 +203,7 @@ void main(List<String> args) {
     File('${temp.path}/a.md').writeAsStringSync('# Aula\nEstudo de Rust');
     File('${temp.path}/b.txt').writeAsStringSync('Rust');
     if(searchNotes(temp,'rust').length!=1 || searchNotes(temp,'ausente').isNotEmpty) throw StateError('Teste falhou');
-    cliChecks=testSearchCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp);
+    cliChecks=testSearchCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp);
    } finally {temp.deleteSync(recursive:true);}
    print('2 cenários originais + ' + runNotebookTests().toString() + ' cenários de notebook + $cliChecks de CLI OK'); return;
   }
@@ -220,7 +259,7 @@ void main(List<String> args) {
     case '--notes-create':
     case '--notes-update':
      if(args.length!=4) throw FormatException('Informe ID e arquivo Markdown');
-     final text=File(args[3]).readAsStringSync();
+     final text=Notebook.readMarkdownSource(File(args[3]));
      final note=args[0]=='--notes-create'
        ? book.create(args[2],text) : book.update(args[2],text);
      print(json.convert(note.toJson()));

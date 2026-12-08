@@ -69,7 +69,9 @@ Sem opções, retornam até 100 notas em ordem de ID.
 
 Os IDs aceitam apenas letras, números, hífen e underscore. Caminhos com `../`,
 links simbólicos e arquivos não Markdown são rejeitados ou ignorados.
-A gravação usa arquivo temporário e renomeação atômica. O backup JSON
+A gravação usa arquivo temporário e renomeação atômica. Os comandos de
+criação e edição preservam o BOM UTF-8 e as quebras de linha da fonte. O
+limite de 1 MB é aplicado ao arquivo original, incluindo o BOM. O backup JSON
 verifica todos os registros antes de iniciar a importação e não sobrescreve
 notas existentes por padrão. Para conferir a capacidade, criação e importação contam os arquivos de notas sem abrir seu conteúdo. Uma nota ilegível não impede gravar outra, continua contando para o limite e não é sobrescrita. A leitura, a listagem e a exportação ainda sinalizam o problema.
 
