@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 const _portugueseAccents = <String, String>{
   'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a',
@@ -104,20 +105,40 @@ class Notebook {
     return id;
   }
 
+  /// Read a Markdown input for storage, not for display.
+  static String readMarkdownSource(File file) =>
+      _readMarkdown(file, preserveBom: true);
+
+  static String _readMarkdown(File file, {required bool preserveBom}) {
+    final reader = file.openSync();
+    final contentBytes = BytesBuilder(copy: false);
+    try {
+      while (true) {
+        final block = reader.readSync(8192);
+        if (block.isEmpty) break;
+        if (contentBytes.length + block.length > maxNoteBytes) {
+          throw const FormatException('Nota maior que 1 MB');
+        }
+        contentBytes.add(block);
+      }
+    } finally {
+      reader.closeSync();
+    }
+    final bytes = contentBytes.takeBytes();
+    final content = utf8.decode(bytes);
+    // Dart consumes a leading BOM; stored and backed-up Markdown must keep it.
+    if (preserveBom && bytes.length >= 3 &&
+        bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF) {
+      return '\uFEFF' + content;
+    }
+    return content;
+  }
+
   String _readNoteContent(File file, {bool preserveBom = false}) {
     if (!_existsRegular(file)) {
       throw const FileSystemException('Nota não encontrada');
     }
-    if (file.lengthSync() > maxNoteBytes) {
-      throw const FormatException('Nota maior que 1 MB');
-    }
-    final bytes = file.readAsBytesSync();
-    var content = utf8.decode(bytes);
-    // Dart's UTF-8 decoder consumes a leading BOM; backups must preserve it.
-    if (preserveBom && bytes.length >= 3 &&
-        bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF) {
-      content = '\uFEFF' + content;
-    }
+    final content = _readMarkdown(file, preserveBom: preserveBom);
     _validateContent(content);
     return content;
   }
