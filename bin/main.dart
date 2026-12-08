@@ -103,6 +103,58 @@ int testImportResumeCli(Directory temp) {
  return 4;
 }
 
+int testExportRoundTripCli(Directory temp) {
+ final notes=Directory(temp.path + '/origem-bom')..createSync();
+ final restored=Directory(temp.path + '/restaurado-bom')..createSync();
+ final backup=File(temp.path + '/exportado-bom.json');
+ final originals={
+  'com-bom':utf8.encode('\uFEFF# Nota fictícia\r\nLinha dois\r\n'),
+  'sem-bom':utf8.encode('# Outra nota fictícia\n'),
+ };
+ File file(Directory folder,String id) => File(folder.path + '/' + id + '.md');
+ final stamps=<String,DateTime>{};
+ for(final entry in originals.entries) {
+  final note=file(notes,entry.key)..writeAsBytesSync(entry.value);
+  note.setLastModifiedSync(DateTime.utc(2002,3,4));
+  stamps[entry.key]=note.lastModifiedSync();
+ }
+ ProcessResult execute(String command,Directory folder,List<String> options) => Process.runSync(
+  Platform.resolvedExecutable,[Platform.script.toFilePath(),command,folder.path,...options],
+ );
+ bool sameBytes(File note,List<int> content) =>
+     base64Encode(note.readAsBytesSync())==base64Encode(content);
+ final exported=execute('--notes-export',notes,[]);
+ if(exported.exitCode!=0) throw StateError('Exportação do caderno fictício falhou');
+ backup.writeAsStringSync(exported.stdout as String);
+ final options=[backup.path,'--skip-identical'];
+ final preview=execute('--notes-import-preview',notes,options);
+ final data=preview.exitCode==0 ? jsonDecode(preview.stdout as String) as Map : {};
+ if(data['identical_skipped']!=2 || data['conflicts']!=0 || data['can_import']!=true) {
+  throw StateError('O backup da própria pasta não reconheceu ambas as notas idênticas');
+ }
+ final repeated=execute('--notes-import',notes,options);
+ if(repeated.exitCode!=0 || (repeated.stdout as String).trim()!='Notas importadas: 0' ||
+     originals.entries.any((entry) => !sameBytes(file(notes,entry.key),entry.value) ||
+       file(notes,entry.key).lastModifiedSync()!=stamps[entry.key])) {
+  throw StateError('A importação da própria cópia mudou a nota ou sua data');
+ }
+ final recovery=execute('--notes-import',restored,[backup.path]);
+ if(recovery.exitCode!=0 ||
+     originals.entries.any((entry) => !sameBytes(file(restored,entry.key),entry.value))) {
+  throw StateError('A restauração não preservou os bytes das notas');
+ }
+ final changed=file(notes,'com-bom')..writeAsStringSync('# Alteração fictícia');
+ final changedBytes=changed.readAsBytesSync();
+ final conflict=execute('--notes-import-preview',notes,options);
+ final conflictData=conflict.exitCode==0 ? jsonDecode(conflict.stdout as String) as Map : {};
+ final refused=execute('--notes-import',notes,options);
+ if(conflictData['conflicts']!=1 || conflictData['identical_skipped']!=1 ||
+     conflictData['can_import']!=false || refused.exitCode!=2 || !sameBytes(changed,changedBytes)) {
+  throw StateError('Uma diferença de conteúdo deixou de ser tratada como conflito');
+ }
+ return 5;
+}
+
 void main(List<String> args) {
  try {
   if(args.length==1 && args[0]=='--self-test') {
@@ -112,7 +164,7 @@ void main(List<String> args) {
     File('${temp.path}/a.md').writeAsStringSync('# Aula\nEstudo de Rust');
     File('${temp.path}/b.txt').writeAsStringSync('Rust');
     if(searchNotes(temp,'rust').length!=1 || searchNotes(temp,'ausente').isNotEmpty) throw StateError('Teste falhou');
-    cliChecks=testSearchCli(temp)+testImportResumeCli(temp);
+    cliChecks=testSearchCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp);
    } finally {temp.deleteSync(recursive:true);}
    print('2 cenários originais + ' + runNotebookTests().toString() + ' cenários de notebook + $cliChecks de CLI OK'); return;
   }
