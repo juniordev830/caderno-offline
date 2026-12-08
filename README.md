@@ -89,6 +89,12 @@ se o total cabe no caderno e se o backup pode ser importado sem sobrescrita.
 A prévia não devolve conteúdo nem altera arquivos. A importação real repete as
 verificações. Veja a [especificação da prévia](docs/SPEC-PREVIA-IMPORTACAO.md).
 
+Se uma importação foi interrompida, acrescente `--skip-identical` depois do
+arquivo de backup na prévia ou na importação. O modo pula notas exatamente
+iguais sem alterar seus arquivos e recusa o backup inteiro se algum conteúdo
+no mesmo ID for diferente. Feche outros processos de edição antes de retomar.
+Veja os [critérios da retomada](docs/SPEC-IMPORTACAO-RETOMAVEL.md).
+
 ## Importação de backup com limite seguro
 
 A opção explícita `overwrite: true` permite substituir notas já existentes, mas **não ignora o máximo de 10.000 notas**. Antes de qualquer escrita, o importador conta os IDs novos e rejeita um backup que estouraria esse teto, preservando os arquivos atuais. Os testes incluem importações com mais de 10 mil IDs, colisões válidas e ausência de gravação parcial quando a quantidade excede o limite.

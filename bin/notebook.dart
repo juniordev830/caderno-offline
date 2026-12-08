@@ -270,7 +270,25 @@ class Notebook {
     });
   }
 
-  (Map<String, String>, int, int, bool) _inspectImport(String source) {
+  bool _matchesBackup(File file, String content) {
+    final expected = utf8.encode(content);
+    if (file.lengthSync() != expected.length) return false;
+    final reader = file.openSync();
+    try {
+      final actual = reader.readSync(expected.length + 1);
+      if (actual.length != expected.length) return false;
+      for (var i = 0; i < actual.length; i++) {
+        if (actual[i] != expected[i]) return false;
+      }
+      return true;
+    } finally {
+      reader.closeSync();
+    }
+  }
+
+  (Map<String, String>, int, int, bool, int) _inspectImport(
+    String source, {required bool skipIdentical}
+  ) {
     _checkFolder();
     final data = jsonDecode(source.startsWith('\uFEFF') ? source.substring(1) : source);
     if (data is! Map || data['version'] != 1 || data['notes'] is! List) {
@@ -295,26 +313,44 @@ class Notebook {
     final newNotes = incoming.keys.where((id) => !existing.containsKey(id)).length;
     final withinCapacity = existing.length + newNotes <= maxNotes;
     var conflicts = 0;
-    for (final id in incoming.keys) {
-      if (_existsRegular(_file(id))) conflicts++;
+    final identical = <String>[];
+    for (final entry in incoming.entries) {
+      final file = _file(entry.key);
+      if (!_existsRegular(file)) continue;
+      if (skipIdentical && _matchesBackup(file, entry.value)) {
+        identical.add(entry.key);
+      } else {
+        conflicts++;
+      }
     }
-    return (incoming, newNotes, conflicts, withinCapacity);
+    for (final id in identical) {
+      incoming.remove(id);
+    }
+    return (incoming, newNotes, conflicts, withinCapacity, identical.length);
   }
 
   /// Validate a backup without changing the notebook or disclosing note content.
-  Map<String, Object> previewImportJson(String source) {
-    final (incoming, newNotes, conflicts, withinCapacity) = _inspectImport(source);
+  Map<String, Object> previewImportJson(String source, {bool skipIdentical = false}) {
+    final (incoming, newNotes, conflicts, withinCapacity, skipped) =
+        _inspectImport(source, skipIdentical: skipIdentical);
     return {
-      'total_notes': incoming.length,
+      'total_notes': incoming.length + skipped,
       'new_notes': newNotes,
       'conflicts': conflicts,
       'within_capacity': withinCapacity,
       'can_import': withinCapacity && conflicts == 0,
+      if (skipIdentical) 'identical_skipped': skipped,
     };
   }
 
-  int importJson(String source, {bool overwrite = false}) {
-    final (incoming, _, conflicts, withinCapacity) = _inspectImport(source);
+  int importJson(
+    String source, {bool overwrite = false, bool skipIdentical = false}
+  ) {
+    if (overwrite && skipIdentical) {
+      throw const FormatException('Não combine sobrescrita com notas idênticas ignoradas');
+    }
+    final (incoming, _, conflicts, withinCapacity, _) =
+        _inspectImport(source, skipIdentical: skipIdentical);
     if (!withinCapacity) {
       throw const FormatException('Backup excede limite de notas');
     }
