@@ -95,6 +95,11 @@ iguais sem alterar seus arquivos e recusa o backup inteiro se algum conteúdo
 no mesmo ID for diferente. Feche outros processos de edição antes de retomar.
 Veja os [critérios da retomada](docs/SPEC-IMPORTACAO-RETOMAVEL.md).
 
+Novos backups preservam o BOM UTF-8 e as quebras de linha das notas Markdown.
+Se uma cópia antiga foi exportada sem o BOM que existia na nota, gere um novo
+backup da pasta de origem antes de usar `--skip-identical`. O modo continua
+exigindo que os bytes sejam iguais.
+
 ## Importação de backup com limite seguro
 
 A opção explícita `overwrite: true` permite substituir notas já existentes, mas **não ignora o máximo de 10.000 notas**. Antes de qualquer escrita, o importador conta os IDs novos e rejeita um backup que estouraria esse teto, preservando os arquivos atuais. Os testes incluem importações com mais de 10 mil IDs, colisões válidas e ausência de gravação parcial quando a quantidade excede o limite.

@@ -104,15 +104,26 @@ class Notebook {
     return id;
   }
 
-  NoteRecord _record(File file) {
+  String _readNoteContent(File file, {bool preserveBom = false}) {
     if (!_existsRegular(file)) {
       throw const FileSystemException('Nota não encontrada');
     }
     if (file.lengthSync() > maxNoteBytes) {
       throw const FormatException('Nota maior que 1 MB');
     }
-    final content = file.readAsStringSync(encoding: utf8);
+    final bytes = file.readAsBytesSync();
+    var content = utf8.decode(bytes);
+    // Dart's UTF-8 decoder consumes a leading BOM; backups must preserve it.
+    if (preserveBom && bytes.length >= 3 &&
+        bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF) {
+      content = '\uFEFF' + content;
+    }
     _validateContent(content);
+    return content;
+  }
+
+  NoteRecord _record(File file) {
+    final content = _readNoteContent(file);
     final id = _fileId(file);
     return NoteRecord(
       id, titleFor(id, content), content, extractTags(content),
@@ -260,12 +271,13 @@ class Notebook {
   }
 
   String exportJson() {
-    final notes = list();
+    final files = _noteFiles();
+    final ids = files.keys.toList()..sort();
     return const JsonEncoder.withIndent('  ').convert({
       'version': 1,
-      'notes': notes.map((note) => {
-        'id': note.id,
-        'content': note.content,
+      'notes': ids.map((id) => {
+        'id': id,
+        'content': _readNoteContent(files[id]!, preserveBom: true),
       }).toList(),
     });
   }
