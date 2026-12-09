@@ -334,6 +334,10 @@ class Notebook {
       }
       final id = _validateId(item['id'] as String);
       final content = item['content'] as String;
+      // JSON can decode an isolated UTF-16 surrogate; UTF-8 would replace it.
+      if (content.runes.any((rune) => rune >= 0xD800 && rune <= 0xDFFF)) {
+        throw const FormatException('Conteúdo do backup contém Unicode inválido');
+      }
       _validateContent(content);
       if (incoming.containsKey(id)) {
         throw const FormatException('ID duplicado no backup');
