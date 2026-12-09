@@ -97,7 +97,8 @@ iguais sem alterar seus arquivos e recusa o backup inteiro se algum conteúdo
 no mesmo ID for diferente. Feche outros processos de edição antes de retomar.
 Veja os [critérios da retomada](docs/SPEC-IMPORTACAO-RETOMAVEL.md).
 
-Novos backups preservam o BOM UTF-8 e as quebras de linha das notas Markdown.
+Novos backups preservam o BOM UTF-8 e as quebras de linha das notas Markdown. A prévia e a
+importação recusam conteúdo com Unicode incompleto antes de gravar qualquer nota.
 Se uma cópia antiga foi exportada sem o BOM que existia na nota, gere um novo
 backup da pasta de origem antes de usar `--skip-identical`. O modo continua
 exigindo que os bytes sejam iguais.

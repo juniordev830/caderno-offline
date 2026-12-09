@@ -194,6 +194,45 @@ int testMarkdownSourceCli(Directory temp) {
  return 4;
 }
 
+int testBackupUnicodeCli(Directory temp) {
+ final target=Directory('${temp.path}/import-unicode')..createSync();
+ final existing=File('${target.path}/anterior.md')..writeAsStringSync('Nota fictícia anterior');
+ final backup=File('${temp.path}/unicode.json');
+ ProcessResult execute(String command) => Process.runSync(
+  Platform.resolvedExecutable,
+  [Platform.script.toFilePath(),command,target.path,backup.path],
+ );
+ var checks=0;
+ for(final invalid in [r'\uD800',r'\uDFFF']) {
+  backup.writeAsStringSync(
+   '{"version":1,"notes":[{"id":"boa","content":"Nota inventada"},'
+   '{"id":"ruim","content":"Trecho fictício $invalid"}]}',
+  );
+  for(final command in ['--notes-import-preview','--notes-import']) {
+   final result=execute(command);
+   if(result.exitCode!=2 || result.stdout!='' ||
+       !(result.stderr as String).contains('Unicode inválido') ||
+       (result.stderr as String).contains('Trecho fictício') ||
+       target.listSync().length!=1 || existing.readAsStringSync()!='Nota fictícia anterior') {
+    throw StateError('Backup com Unicode inválido aceito ou alterou notas');
+   }
+   checks++;
+  }
+ }
+ backup.writeAsStringSync(
+  r'{"version":1,"notes":[{"id":"boa","content":"\uFEFF\uD83D\uDE03\r\n\uFFFD"}]}',
+ );
+ final preview=execute('--notes-import-preview');
+ final imported=execute('--notes-import');
+ final expected=[0xEF,0xBB,0xBF,0xF0,0x9F,0x98,0x83,0x0D,0x0A,0xEF,0xBF,0xBD];
+ if(preview.exitCode!=0 || jsonDecode(preview.stdout as String)['can_import']!=true ||
+     imported.exitCode!=0 ||
+     base64Encode(File('${target.path}/boa.md').readAsBytesSync())!=base64Encode(expected)) {
+  throw StateError('Unicode válido não restaurou os bytes esperados');
+ }
+ return checks+1;
+}
+
 void main(List<String> args) {
  try {
   if(args.length==1 && args[0]=='--self-test') {
@@ -203,7 +242,7 @@ void main(List<String> args) {
     File('${temp.path}/a.md').writeAsStringSync('# Aula\nEstudo de Rust');
     File('${temp.path}/b.txt').writeAsStringSync('Rust');
     if(searchNotes(temp,'rust').length!=1 || searchNotes(temp,'ausente').isNotEmpty) throw StateError('Teste falhou');
-    cliChecks=testSearchCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp);
+    cliChecks=testSearchCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp);
    } finally {temp.deleteSync(recursive:true);}
    print('2 cenários originais + ' + runNotebookTests().toString() + ' cenários de notebook + $cliChecks de CLI OK'); return;
   }
