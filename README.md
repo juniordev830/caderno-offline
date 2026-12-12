@@ -32,12 +32,6 @@ Busca apenas a pasta imediata e ignora maiúsculas e acentos do português. Por 
 
 A proposta completa de evolução está em `ARQUITETURA.md`. As tecnologias propostas nessa arquitetura não devem ser interpretadas como dependências já implementadas.
 
-## Próximas entregas
-
-- [ ] Editar notas em Markdown — ampliar o núcleo atual até o fluxo completo.
-- [ ] Buscar no conteúdo — ampliar o núcleo atual até o fluxo completo.
-- [ ] Exportar e importar notas — ampliar o núcleo atual até o fluxo completo.
-
 Licença: ainda não definida.
 
 ## Caderno offline ampliado
