@@ -117,6 +117,20 @@ int runNotebookTests() {
     ensure(book.search('python', tag: 'estudo').length == 1, 'Combinação');
   }));
 
+  scenario('listagem paginada lê apenas o conteúdo da página', () => withBook((book, folder) {
+    book.create('z', '# Última nota');
+    book.create('a', '# Primeira nota');
+    File('${folder.path}/x.md').writeAsBytesSync([0xC3, 0x28]);
+    ensure(book.listPage(limit: 1).single.id == 'a', 'Primeira página por ID');
+    ensure(book.listPage(offset: 2, limit: 1).single.id == 'z', 'Última página por ID');
+    ensure(book.listPage(offset: 3).isEmpty, 'Página após o fim do caderno');
+    fails(() => book.listPage(offset: 1, limit: 1));
+    fails(() => book.list());
+    fails(() => book.listPage(offset: -1));
+    fails(() => book.listPage(limit: 0));
+    fails(() => book.listPage(limit: 1001));
+  }));
+
   scenario('paginação determinística', () => withBook((book, folder) {
     book.create('c', 'teste');
     book.create('a', 'teste');

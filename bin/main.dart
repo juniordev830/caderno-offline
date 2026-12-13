@@ -64,6 +64,43 @@ int testSearchCli(Directory temp) {
  return checks;
 }
 
+int testListCli(Directory temp) {
+ final notes=Directory('${temp.path}/lista')..createSync();
+ for(final id in ['c', 'a', 'b']) {
+  File('${notes.path}/$id.md').writeAsStringSync('# Nota fictícia $id');
+ }
+ ProcessResult execute(List<String> options) => Process.runSync(
+  Platform.resolvedExecutable,
+  [Platform.script.toFilePath(), '--notes-list', notes.path, ...options],
+ );
+ List<dynamic> read(List<String> options) {
+  final result=execute(options);
+  if(result.exitCode!=0) throw StateError('Listagem pela CLI falhou com $options: ${result.stderr}');
+  return jsonDecode(result.stdout as String) as List<dynamic>;
+ }
+
+ final all=read([]);
+ final page=read(['--offset','1','--limit','1']);
+ if(all.map((note)=>note['id']).join(',')!='a,b,c' ||
+     jsonEncode(page.single)!=jsonEncode(all[1]) ||
+     read(['--offset','3']).isNotEmpty ||
+     read(['--offset','9223372036854775807','--limit','1000']).isNotEmpty ||
+     read(['--limit','1']).single['id']!='a') {
+  throw StateError('Listagem deve preservar ordem, formato e limites');
+ }
+ final invalidOptions=[
+  ['--limit','0'], ['--offset','-1'], ['--limit','1','--limit','2'],
+  ['--offset'], ['--unknown','1'], ['--limit','1001'],
+ ];
+ for(final invalid in invalidOptions) {
+  final result=execute(invalid);
+  if(result.exitCode!=2 || (result.stdout as String).isNotEmpty) {
+   throw StateError('Listagem deve rejeitar opções ou limites inválidos');
+  }
+ }
+ return 5 + invalidOptions.length;
+}
+
 int testImportResumeCli(Directory temp) {
  final notes=Directory('${temp.path}/retomada')..createSync();
  final existing=File('${notes.path}/igual.md')..writeAsStringSync('# Nota fictícia');
@@ -242,7 +279,7 @@ void main(List<String> args) {
     File('${temp.path}/a.md').writeAsStringSync('# Aula\nEstudo de Rust');
     File('${temp.path}/b.txt').writeAsStringSync('Rust');
     if(searchNotes(temp,'rust').length!=1 || searchNotes(temp,'ausente').isNotEmpty) throw StateError('Teste falhou');
-    cliChecks=testSearchCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp);
+    cliChecks=testSearchCli(temp)+testListCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp);
    } finally {temp.deleteSync(recursive:true);}
    print('2 cenários originais + ' + runNotebookTests().toString() + ' cenários de notebook + $cliChecks de CLI OK'); return;
   }
@@ -252,7 +289,14 @@ void main(List<String> args) {
    final json=const JsonEncoder.withIndent('  ');
    switch(args[0]) {
     case '--notes-list':
-     print(json.convert(book.list().map((n)=>n.toJson()).toList()));
+     final List<NoteRecord> listed;
+     if(args.length==2) {
+      listed=book.list();
+     } else {
+      final (offset, limit)=parseSearchPage(args.sublist(2));
+      listed=book.listPage(offset:offset,limit:limit);
+     }
+     print(json.convert(listed.map((n)=>n.toJson()).toList()));
      return;
     case '--notes-stats':
      print(json.convert(book.stats()));
