@@ -218,6 +218,22 @@ int runNotebookTests() {
     fails(() => book.create('a', 'abc\u0000def'));
   }));
 
+  scenario('estatísticas contam os bytes efetivos, incluindo BOM', () =>
+      withBook((book, folder) {
+    final raw = File(folder.path + '/pontuacao.md')
+      ..writeAsBytesSync(utf8.encode('\uFEFF# Coração 😃\r\n#estudo\r\n'));
+    final regular = File(folder.path + '/regular.md')
+      ..writeAsStringSync('Outra nota #estudo');
+    File(folder.path + '/ignorado.txt').writeAsStringSync('ignorar');
+    final original = base64Encode(raw.readAsBytesSync());
+    final stats = book.stats();
+    ensure(stats['notes'] == 2, 'Quantidade incorreta');
+    ensure(stats['bytes'] == raw.lengthSync() + regular.lengthSync(),
+      'Contagem deve incluir BOM, CRLF e caracteres UTF-8 multibyte');
+    ensure((stats['tags'] as Map)['estudo'] == 2, 'Tags devem ser preservadas');
+    ensure(base64Encode(raw.readAsBytesSync()) == original, 'A consulta alterou a nota');
+  }));
+
   scenario('estatísticas contam notas e tags', () => withBook((book, folder) {
     book.create('a', '#aula #estudo');
     book.create('b', '#estudo');
