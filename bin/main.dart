@@ -101,6 +101,47 @@ int testListCli(Directory temp) {
  return 5 + invalidOptions.length;
 }
 
+int testBacklinksCli(Directory temp) {
+ final notes=Directory('${temp.path}/links')..createSync();
+ for(final entry in {
+  'd':'# Quarta nota sintética [[destino]]',
+  'b':'# Sem ligação [[outra]]',
+  'a':'# Primeira nota sintética [[destino]] [[destino]]',
+  'c':'# Terceira nota sintética [[destino]]',
+  'destino':'# Destino [[destino]]',
+ }.entries) {
+  File('${notes.path}/${entry.key}.md').writeAsStringSync(entry.value);
+ }
+ ProcessResult execute(List<String> options) => Process.runSync(
+  Platform.resolvedExecutable,
+  [Platform.script.toFilePath(),'--notes-backlinks',notes.path,'destino',...options],
+ );
+ List<dynamic> read(List<String> options) {
+  final result=execute(options);
+  if(result.exitCode!=0) throw StateError('Backlinks pela CLI falhou: ${result.stderr}');
+  return jsonDecode(result.stdout as String) as List<dynamic>;
+ }
+ final all=read([]);
+ if(all.map((note)=>note['id']).join(',')!='a,c,d' ||
+     jsonEncode(read(['--offset','1','--limit','1']).single)!=jsonEncode(all[1]) ||
+     read(['--limit','1']).single['id']!='a' ||
+     read(['--offset','9223372036854775807']).isNotEmpty) {
+  throw StateError('A página deve contar apenas notas que contêm backlinks, sem duplicar');
+ }
+ for(final invalid in [['--limit','0'],['--offset','-1'],['--limit','1','--limit','2']]) {
+  final result=execute(invalid);
+  if(result.exitCode!=2 || result.stdout!='') {
+   throw StateError('Backlinks deve rejeitar páginas inválidas');
+  }
+ }
+ File('${notes.path}/z.md').writeAsBytesSync([0xC3,0x28]);
+ final invalidMarkdown=execute(['--limit','1']);
+ if(invalidMarkdown.exitCode!=2 || invalidMarkdown.stdout!='') {
+  throw StateError('Uma página ainda deve sinalizar notas ilegíveis');
+ }
+ return 8;
+}
+
 int testImportResumeCli(Directory temp) {
  final notes=Directory('${temp.path}/retomada')..createSync();
  final existing=File('${notes.path}/igual.md')..writeAsStringSync('# Nota fictícia');
@@ -279,7 +320,7 @@ void main(List<String> args) {
     File('${temp.path}/a.md').writeAsStringSync('# Aula\nEstudo de Rust');
     File('${temp.path}/b.txt').writeAsStringSync('Rust');
     if(searchNotes(temp,'rust').length!=1 || searchNotes(temp,'ausente').isNotEmpty) throw StateError('Teste falhou');
-    cliChecks=testSearchCli(temp)+testListCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp);
+    cliChecks=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp);
    } finally {temp.deleteSync(recursive:true);}
    print('2 cenários originais + ' + runNotebookTests().toString() + ' cenários de notebook + $cliChecks de CLI OK'); return;
   }
@@ -314,8 +355,15 @@ void main(List<String> args) {
      print(json.convert(notes.map((n)=>n.toJson()).toList()));
      return;
     case '--notes-backlinks':
-     if(args.length!=3) throw FormatException('Informe o ID da nota alvo');
-     print(json.convert(book.backlinks(args[2]).map((n)=>n.toJson()).toList()));
+     if(args.length<3) throw FormatException('Informe o ID da nota alvo');
+     final List<NoteRecord> sources;
+     if(args.length==3) {
+      sources=book.backlinks(args[2]);
+     } else {
+      final (offset, limit)=parseSearchPage(args.sublist(3));
+      sources=book.backlinks(args[2],offset:offset,limit:limit);
+     }
+     print(json.convert(sources.map((n)=>n.toJson()).toList()));
      return;
     case '--notes-read':
      if(args.length!=3) throw FormatException('Informe o ID da nota');

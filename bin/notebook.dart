@@ -276,15 +276,30 @@ class Notebook {
   /// List notes linking to an existing note via [[id]] syntax.
   ///
   /// This deliberately recognizes only simple note IDs, not arbitrary paths.
-  List<NoteRecord> backlinks(String id) {
+  List<NoteRecord> backlinks(String id, {int offset = 0, int? limit}) {
     _checkFolder();
     _validateId(id);
+    _validatePage(offset, limit ?? 100);
     read(id); // A backlink target must exist.
     final link = RegExp(r'\[\[([A-Za-z0-9][A-Za-z0-9_-]{0,79})\]\]');
-    final sources = list().where((note) {
-      if (note.id == id) return false;
-      return link.allMatches(note.content).any((match) => match.group(1) == id);
-    }).toList();
+    final files = _noteFiles();
+    final ids = files.keys.toList()..sort();
+    final sources = <NoteRecord>[];
+    var remainingOffset = offset;
+    for (final sourceId in ids) {
+      if (sourceId == id) continue;
+      // Continue validating notes even after the requested page is full.
+      final note = _record(files[sourceId]!);
+      if (limit != null && sources.length == limit) continue;
+      if (!link.allMatches(note.content).any((match) => match.group(1) == id)) {
+        continue;
+      }
+      if (remainingOffset > 0) {
+        remainingOffset--;
+      } else {
+        sources.add(note);
+      }
+    }
     return sources;
   }
 
