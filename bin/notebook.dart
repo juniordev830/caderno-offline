@@ -304,19 +304,22 @@ class Notebook {
   }
 
   Map<String, Object> stats() {
-    final notes = list();
+    final files = _noteFiles();
     final tags = <String, int>{};
     var bytes = 0;
-    for (final note in notes) {
-      bytes += utf8.encode(note.content).length;
-      for (final tag in note.tags) {
+    for (final file in files.values) {
+      // Count the same bytes that can be restored from a backup, including BOM.
+      final stored = _readNoteContent(file, preserveBom: true);
+      bytes += utf8.encode(stored).length;
+      final content = stored.startsWith('\uFEFF') ? stored.substring(1) : stored;
+      for (final tag in extractTags(content)) {
         tags[tag] = (tags[tag] ?? 0) + 1;
       }
     }
     final orderedTags = Map.fromEntries(
       tags.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),
     );
-    return {'notes': notes.length, 'bytes': bytes, 'tags': orderedTags};
+    return {'notes': files.length, 'bytes': bytes, 'tags': orderedTags};
   }
 
   String exportJson() {

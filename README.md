@@ -59,6 +59,10 @@ dart run bin/main.dart --notes-read examples/notas nova
 dart run bin/main.dart --notes-delete examples/notas nova
 ```
 
+Em `--notes-stats`, o campo `bytes` soma os bytes UTF-8 armazenados nas
+notas Markdown, incluindo a marca BOM quando existir. A consulta não altera
+as notas nem lê arquivos de outras extensões.
+
 Busca e tag aceitam `--offset N` (a partir de 0) e `--limit N` (1 a 1000).
 Sem opções, retornam até 100 notas em ordem de ID. A listagem, por sua vez,
 continua retornando todas as notas sem opções. Ao usar uma ou ambas as opções
