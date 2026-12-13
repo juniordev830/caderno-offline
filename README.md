@@ -125,6 +125,20 @@ A busca ainda verifica se todas as notas são legíveis, mesmo após completar a
 
 Execute `dart run bin/main.dart --self-test` para validar também os cenários de backlinks.
 
+### Verificar os links que saem de uma nota
+
+Use `dart run bin/main.dart --notes-links PASTA ID` para listar as referências
+simples `[[ID]]` da nota de origem. O JSON inclui apenas `id` e `exists`,
+sem repetições e na ordem em que os destinos aparecem pela primeira vez.
+Uma nota sem referências simples retorna `[]`. Se a origem não existir,
+o comando retorna erro sem emitir JSON.
+
+Somente a nota de origem é lida. `exists` indica que o destino é um arquivo
+Markdown regular no mesmo caderno, não que seu conteúdo seja válido. Pastas,
+links simbólicos e destinos ausentes aparecem com `exists: false`. Como nos
+backlinks, o comando não interpreta caminhos, seções, apelidos ou a estrutura
+do Markdown; referências simples em blocos de código podem aparecer.
+
 ## Código e roteiro de estudo
 
 Como garantir que uma edição incompleta não comprometa a nota armazenada? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.

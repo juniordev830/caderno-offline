@@ -142,6 +142,38 @@ int testBacklinksCli(Directory temp) {
  return 8;
 }
 
+int testOutgoingLinksCli(Directory temp) {
+ final notes=Directory('${temp.path}/outgoing')..createSync();
+ File('${notes.path}/source.md').writeAsStringSync('[[z]] [[missing]] [[z]] [[a]]');
+ File('${notes.path}/z.md').writeAsBytesSync([0xC3,0x28]);
+ File('${notes.path}/a.md').writeAsStringSync('# alvo');
+ ProcessResult execute(String id,List<String> extra) => Process.runSync(
+  Platform.resolvedExecutable,
+  [Platform.script.toFilePath(),'--notes-links',notes.path,id,...extra],
+ );
+ final result=execute('source',[]);
+ final expected=[
+  {'id':'z','exists':true},
+  {'id':'missing','exists':false},
+  {'id':'a','exists':true},
+ ];
+ if(result.exitCode!=0 ||
+     jsonEncode(jsonDecode(result.stdout as String))!=jsonEncode(expected)) {
+  throw StateError('Links da nota devem mostrar destinos únicos sem ler o conteúdo: ${result.stderr}');
+ }
+ File('${notes.path}/empty.md').writeAsStringSync('Sem links válidos: [[a#seção]]');
+ final empty=execute('empty',[]);
+ if(empty.exitCode!=0 || empty.stdout.toString().trim()!='[]') {
+  throw StateError('Fonte sem links simples deve produzir []');
+ }
+ for(final invalid in [execute('missing',[]),execute('source',['extra'])]) {
+  if(invalid.exitCode!=2 || invalid.stdout!='') {
+   throw StateError('Links deve rejeitar fonte ausente ou argumentos extras');
+  }
+ }
+ return 4;
+}
+
 int testImportResumeCli(Directory temp) {
  final notes=Directory('${temp.path}/retomada')..createSync();
  final existing=File('${notes.path}/igual.md')..writeAsStringSync('# Nota fictícia');
@@ -320,7 +352,7 @@ void main(List<String> args) {
     File('${temp.path}/a.md').writeAsStringSync('# Aula\nEstudo de Rust');
     File('${temp.path}/b.txt').writeAsStringSync('Rust');
     if(searchNotes(temp,'rust').length!=1 || searchNotes(temp,'ausente').isNotEmpty) throw StateError('Teste falhou');
-    cliChecks=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp);
+    cliChecks=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp);
    } finally {temp.deleteSync(recursive:true);}
    print('2 cenários originais + ' + runNotebookTests().toString() + ' cenários de notebook + $cliChecks de CLI OK'); return;
   }
@@ -353,6 +385,11 @@ void main(List<String> args) {
        ? book.search(args[2],offset:offset,limit:limit)
        : book.search('',tag:args[2],offset:offset,limit:limit);
      print(json.convert(notes.map((n)=>n.toJson()).toList()));
+     return;
+    case '--notes-links':
+     if(args.length!=3) throw FormatException('Informe o ID da nota de origem');
+     final links=book.outgoingLinks(args[2]);
+     print(json.convert(links.map((link)=>{'id':link.id,'exists':link.exists}).toList()));
      return;
     case '--notes-backlinks':
      if(args.length<3) throw FormatException('Informe o ID da nota alvo');

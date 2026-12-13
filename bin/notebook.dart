@@ -37,6 +37,7 @@ class Notebook {
   static const int maxNoteBytes = 1000000;
   static const int maxNotes = 10000;
   static final RegExp _idPattern = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$');
+  static final RegExp _linkPattern = RegExp(r'\[\[([A-Za-z0-9][A-Za-z0-9_-]{0,79})\]\]');
   // Do not silently treat the first 32 characters of an oversized tag as valid.
   static final RegExp _tagPattern = RegExp(
     r'(?:^|\s)#([A-Za-z0-9_-]{2,32})(?![A-Za-z0-9_-])',
@@ -273,6 +274,21 @@ class Notebook {
     return page;
   }
 
+  /// Reports unique outgoing simple [[id]] links in first-mention order.
+  /// Only the source is read; a target is classified by its filesystem type.
+  List<({String id, bool exists})> outgoingLinks(String id) {
+    _checkFolder();
+    final source = _readNoteContent(_file(id));
+    final targets = _linkPattern.allMatches(source)
+        .map((match) => match.group(1)!).toSet();
+    return [
+      for (final target in targets)
+        (id: target, exists: FileSystemEntity.typeSync(
+          _file(target).path, followLinks: false,
+        ) == FileSystemEntityType.file),
+    ];
+  }
+
   /// List notes linking to an existing note via [[id]] syntax.
   ///
   /// This deliberately recognizes only simple note IDs, not arbitrary paths.
@@ -281,7 +297,6 @@ class Notebook {
     _validateId(id);
     _validatePage(offset, limit ?? 100);
     read(id); // A backlink target must exist.
-    final link = RegExp(r'\[\[([A-Za-z0-9][A-Za-z0-9_-]{0,79})\]\]');
     final files = _noteFiles();
     final ids = files.keys.toList()..sort();
     final sources = <NoteRecord>[];
@@ -291,7 +306,7 @@ class Notebook {
       // Continue validating notes even after the requested page is full.
       final note = _record(files[sourceId]!);
       if (limit != null && sources.length == limit) continue;
-      if (!link.allMatches(note.content).any((match) => match.group(1) == id)) {
+      if (!_linkPattern.allMatches(note.content).any((match) => match.group(1) == id)) {
         continue;
       }
       if (remainingOffset > 0) {
