@@ -463,5 +463,20 @@ int runNotebookTests() {
     fails(() => book.backlinks('ausente'));
   }));
 
+  scenario('links de saída verificam só arquivos regulares', () => withBook((book, folder) {
+    book.create('source', '[[alias]] [[folder]] [[target]] [[target]] [[source]] [[../target]] [[target#seção]]');
+    final target = File(folder.path + '/target.md')..writeAsBytesSync([0xC3, 0x28]);
+    Link(folder.path + '/alias.md').createSync(target.path);
+    Directory(folder.path + '/folder.md').createSync();
+    final links = book.outgoingLinks('source');
+    ensure(links.map((item) => item.id).join(',') == 'alias,folder,target,source',
+      'IDs devem ser simples, únicos e na ordem da primeira ocorrência');
+    ensure(links.map((item) => item.exists).join(',') == 'false,false,true,true',
+      'Só arquivos Markdown regulares devem contar como existentes');
+    ensure(target.readAsBytesSync().join(',') == '195,40', 'Destino não deve ser modificado');
+    fails(() => book.outgoingLinks('missing'));
+    fails(() => book.outgoingLinks('alias'));
+  }));
+
   return passed;
 }
