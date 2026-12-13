@@ -113,6 +113,12 @@ O [guia de validação e evolução](docs/GUIA_DE_VALIDACAO.md) registra o estad
 
 O comando `dart run bin/main.dart --notes-backlinks examples/notas ID` encontra notas que contêm o texto `[[ID]]` apontando para uma nota existente. Ele não segue caminhos arbitrários, não acessa a internet e não modifica arquivos. Esta versão detecta apenas IDs simples e não faz parsing completo de Markdown (referências dentro de blocos de código podem aparecer como links).
 
+Sem opções o comando devolve todas as fontes. Para paginar por ID, use
+`dart run bin/main.dart --notes-backlinks examples/notas ID --offset 20 --limit 20`.
+O deslocamento conta apenas notas que apontam para o alvo, uma vez por nota.
+Ao usar uma opção de paginação, o limite padrão é 100 (máximo de 1000).
+A busca ainda verifica se todas as notas são legíveis, mesmo após completar a página.
+
 Execute `dart run bin/main.dart --self-test` para validar também os cenários de backlinks.
 
 ## Código e roteiro de estudo
