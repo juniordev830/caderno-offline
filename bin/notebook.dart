@@ -182,6 +182,21 @@ class Notebook {
     return notes;
   }
 
+  /// List a page by ID without reading contents outside the requested page.
+  List<NoteRecord> listPage({int offset = 0, int limit = 100}) {
+    _validatePage(offset, limit);
+    final files = _noteFiles();
+    final ids = files.keys.toList()..sort();
+    if (offset >= ids.length) return [];
+    return ids.skip(offset).take(limit).map((id) => _record(files[id]!)).toList();
+  }
+
+  static void _validatePage(int offset, int limit) {
+    if (offset < 0 || limit < 1 || limit > 1000) {
+      throw const FormatException('Paginação inválida');
+    }
+  }
+
   void _writeAtomic(File destination, String content) {
     _validateContent(content);
     final temp = File(
@@ -228,9 +243,7 @@ class Notebook {
   List<NoteRecord> search(
     String query, {String? tag, int offset = 0, int limit = 100}
   ) {
-    if (offset < 0 || limit < 1 || limit > 1000) {
-      throw const FormatException('Paginação inválida');
-    }
+    _validatePage(offset, limit);
     final term = foldSearchText(query.trim());
     final selectedTag = tag?.trim().toLowerCase();
     if (term.isEmpty && (selectedTag == null || selectedTag.isEmpty)) {

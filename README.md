@@ -45,6 +45,7 @@ tag e sem gerar resultados incorretos na busca.
 ```sh
 dart run bin/main.dart --self-test
 dart run bin/main.dart --notes-list examples/notas
+dart run bin/main.dart --notes-list examples/notas --offset 0 --limit 20
 dart run bin/main.dart --notes-search examples/notas engenharia
 dart run bin/main.dart --notes-tag examples/notas estudo
 dart run bin/main.dart --notes-search examples/notas engenharia --offset 0 --limit 20
@@ -59,7 +60,10 @@ dart run bin/main.dart --notes-delete examples/notas nova
 ```
 
 Busca e tag aceitam `--offset N` (a partir de 0) e `--limit N` (1 a 1000).
-Sem opções, retornam até 100 notas em ordem de ID.
+Sem opções, retornam até 100 notas em ordem de ID. A listagem, por sua vez,
+continua retornando todas as notas sem opções. Ao usar uma ou ambas as opções
+de paginação na listagem, o limite padrão é 100, a ordem é por ID e apenas o
+conteúdo das notas da página é lido. Uma página além do fim retorna `[]`.
 
 Os IDs aceitam apenas letras, números, hífen e underscore. Caminhos com `../`,
 links simbólicos e arquivos não Markdown são rejeitados ou ignorados.
@@ -67,7 +71,7 @@ A gravação usa arquivo temporário e renomeação atômica. Os comandos de
 criação e edição preservam o BOM UTF-8 e as quebras de linha da fonte. O
 limite de 1 MB é aplicado ao arquivo original, incluindo o BOM. O backup JSON
 verifica todos os registros antes de iniciar a importação e não sobrescreve
-notas existentes por padrão. Para conferir a capacidade, criação e importação contam os arquivos de notas sem abrir seu conteúdo. Uma nota ilegível não impede gravar outra, continua contando para o limite e não é sobrescrita. A leitura, a listagem e a exportação ainda sinalizam o problema.
+notas existentes por padrão. Para conferir a capacidade, criação e importação contam os arquivos de notas sem abrir seu conteúdo. Uma nota ilegível não impede gravar outra, continua contando para o limite e não é sobrescrita. A leitura, a listagem completa e a exportação ainda sinalizam o problema.
 
 **Limitações:** armazenamento local, sem sincronização remota, autenticação
 ou criptografia. Até 1 MB por nota e 10 mil notas por caderno; a busca
