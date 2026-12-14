@@ -343,6 +343,29 @@ int testBackupUnicodeCli(Directory temp) {
  return checks+1;
 }
 
+int testWholeNotebookCommandsCli(Directory temp) {
+ final target=Directory('${temp.path}/relatorios')..createSync();
+ final source=File('${target.path}/nota.md')..writeAsStringSync('# Nota fictícia');
+ final original=source.readAsBytesSync();
+ var checks=0;
+ for(final command in ['--notes-stats','--notes-export']) {
+  ProcessResult execute(List<String> options) => Process.runSync(
+   Platform.resolvedExecutable,
+   [Platform.script.toFilePath(), command, target.path, ...options],
+  );
+  final accepted=execute([]);
+  final rejected=execute(['--limit','1']);
+  if(accepted.exitCode!=0 || jsonDecode(accepted.stdout as String) is! Map ||
+      rejected.exitCode!=2 || rejected.stdout!='' ||
+      !(rejected.stderr as String).contains('apenas a pasta') ||
+      base64Encode(source.readAsBytesSync())!=base64Encode(original)) {
+   throw StateError('Relatório integral aceitou opção não suportada ou alterou o caderno');
+  }
+  checks+=2;
+ }
+ return checks;
+}
+
 void main(List<String> args) {
  try {
   if(args.length==1 && args[0]=='--self-test') {
@@ -352,7 +375,7 @@ void main(List<String> args) {
     File('${temp.path}/a.md').writeAsStringSync('# Aula\nEstudo de Rust');
     File('${temp.path}/b.txt').writeAsStringSync('Rust');
     if(searchNotes(temp,'rust').length!=1 || searchNotes(temp,'ausente').isNotEmpty) throw StateError('Teste falhou');
-    cliChecks=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp);
+    cliChecks=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testWholeNotebookCommandsCli(temp);
    } finally {temp.deleteSync(recursive:true);}
    print('2 cenários originais + ' + runNotebookTests().toString() + ' cenários de notebook + $cliChecks de CLI OK'); return;
   }
@@ -372,9 +395,11 @@ void main(List<String> args) {
      print(json.convert(listed.map((n)=>n.toJson()).toList()));
      return;
     case '--notes-stats':
+     if(args.length!=2) throw const FormatException('Informe apenas a pasta; este comando abrange o caderno inteiro');
      print(json.convert(book.stats()));
      return;
     case '--notes-export':
+     if(args.length!=2) throw const FormatException('Informe apenas a pasta; este comando abrange o caderno inteiro');
      print(book.exportJson());
      return;
     case '--notes-search':
