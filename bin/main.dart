@@ -161,17 +161,22 @@ int testOutgoingLinksCli(Directory temp) {
      jsonEncode(jsonDecode(result.stdout as String))!=jsonEncode(expected)) {
   throw StateError('Links da nota devem mostrar destinos únicos sem ler o conteúdo: ${result.stderr}');
  }
+ final missing=execute('source',['--missing-only']);
+ if(missing.exitCode!=0 ||
+     jsonEncode(jsonDecode(missing.stdout as String))!=jsonEncode([{'id':'missing','exists':false}])) {
+  throw StateError('Filtro deve mostrar somente links sem destino: ${missing.stderr}');
+ }
  File('${notes.path}/empty.md').writeAsStringSync('Sem links válidos: [[a#seção]]');
  final empty=execute('empty',[]);
  if(empty.exitCode!=0 || empty.stdout.toString().trim()!='[]') {
   throw StateError('Fonte sem links simples deve produzir []');
  }
- for(final invalid in [execute('missing',[]),execute('source',['extra'])]) {
+ for(final invalid in [execute('missing',[]),execute('source',['extra']),execute('source',['--missing-only','--missing-only'])]) {
   if(invalid.exitCode!=2 || invalid.stdout!='') {
    throw StateError('Links deve rejeitar fonte ausente ou argumentos extras');
   }
  }
- return 4;
+ return 6;
 }
 
 int testImportResumeCli(Directory temp) {
@@ -412,8 +417,9 @@ void main(List<String> args) {
      print(json.convert(notes.map((n)=>n.toJson()).toList()));
      return;
     case '--notes-links':
-     if(args.length!=3) throw FormatException('Informe o ID da nota de origem');
-     final links=book.outgoingLinks(args[2]);
+     final missingOnly=args.length==4 && args[3]=='--missing-only';
+     if(args.length!=3 && !missingOnly) throw FormatException('Informe o ID da nota de origem e, se desejar, --missing-only');
+     final links=book.outgoingLinks(args[2]).where((link)=>!missingOnly || !link.exists);
      print(json.convert(links.map((link)=>{'id':link.id,'exists':link.exists}).toList()));
      return;
     case '--notes-backlinks':

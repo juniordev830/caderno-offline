@@ -130,6 +130,9 @@ Execute `dart run bin/main.dart --self-test` para validar também os cenários d
 
 ### Verificar os links que saem de uma nota
 
+Acrescente `--missing-only` após o ID para listar apenas referências cujo
+destino não existe no caderno. Sem destinos ausentes, a saída é `[]`.
+
 Use `dart run bin/main.dart --notes-links PASTA ID` para listar as referências
 simples `[[ID]]` da nota de origem. O JSON inclui apenas `id` e `exists`,
 sem repetições e na ordem em que os destinos aparecem pela primeira vez.
