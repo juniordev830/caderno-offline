@@ -59,6 +59,9 @@ dart run bin/main.dart --notes-read examples/notas nova
 dart run bin/main.dart --notes-delete examples/notas nova
 ```
 
+`--notes-stats` e `--notes-export` abrangem o caderno inteiro: recebem
+apenas a pasta e rejeitam opções extras, sem gerar saída parcial.
+
 Em `--notes-stats`, o campo `bytes` soma os bytes UTF-8 armazenados nas
 notas Markdown, incluindo a marca BOM quando existir. A consulta não altera
 as notas nem lê arquivos de outras extensões.
