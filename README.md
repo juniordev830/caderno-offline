@@ -49,6 +49,7 @@ dart run bin/main.dart --notes-list examples/notas --offset 0 --limit 20
 dart run bin/main.dart --notes-search examples/notas engenharia
 dart run bin/main.dart --notes-tag examples/notas estudo
 dart run bin/main.dart --notes-search examples/notas engenharia --offset 0 --limit 20
+dart run bin/main.dart --notes-search examples/notas engenharia --tag estudo --limit 20
 dart run bin/main.dart --notes-stats examples/notas
 dart run bin/main.dart --notes-export examples/notas > backup.json
 dart run bin/main.dart --notes-import-preview examples/notas backup.json
