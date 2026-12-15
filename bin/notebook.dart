@@ -322,6 +322,27 @@ class Notebook {
     return sources;
   }
 
+  /// Counts distinct broken source/target pairs, without returning note data.
+  Map<String, int> missingLinkSummary() {
+    final files = _noteFiles();
+    var affected = 0;
+    var references = 0;
+    for (final file in files.values) {
+      final missing = _linkPattern.allMatches(_readNoteContent(file))
+          .map((match) => match.group(1)!)
+          .where((target) => !files.containsKey(target))
+          .toSet()
+          .length;
+      if (missing > 0) affected++;
+      references += missing;
+    }
+    return {
+      'notesScanned': files.length,
+      'notesWithMissingLinks': affected,
+      'missingReferences': references,
+    };
+  }
+
   Map<String, Object> stats() {
     final files = _noteFiles();
     final tags = <String, int>{};

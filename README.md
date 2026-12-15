@@ -135,6 +135,12 @@ Execute `dart run bin/main.dart --self-test` para validar também os cenários d
 Acrescente `--missing-only` após o ID para listar apenas referências cujo
 destino não existe no caderno. Sem destinos ausentes, a saída é `[]`.
 
+Use `dart run bin/main.dart --notes-link-audit PASTA` para conferir links
+quebrados no caderno inteiro. A saída mostra quantas notas foram verificadas,
+quantas têm links sem destino e quantos pares únicos de origem e destino
+estão quebrados. A operação lê as notas, mas não divulga seus nomes ou
+conteúdo e não altera arquivos.
+
 Use `dart run bin/main.dart --notes-links PASTA ID` para listar as referências
 simples `[[ID]]` da nota de origem. O JSON inclui apenas `id` e `exists`,
 sem repetições e na ordem em que os destinos aparecem pela primeira vez.
