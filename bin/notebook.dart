@@ -80,6 +80,10 @@ class Notebook {
   }
 
   void _validateContent(String content) {
+    // UTF-8 would silently replace isolated UTF-16 surrogates.
+    if (content.runes.any((rune) => rune >= 0xD800 && rune <= 0xDFFF)) {
+      throw const FormatException('Conteúdo da nota contém Unicode inválido');
+    }
     if (utf8.encode(content).length > maxNoteBytes) {
       throw const FormatException('Nota maior que 1 MB');
     }
@@ -380,10 +384,6 @@ class Notebook {
       }
       final id = _validateId(item['id'] as String);
       final content = item['content'] as String;
-      // JSON can decode an isolated UTF-16 surrogate; UTF-8 would replace it.
-      if (content.runes.any((rune) => rune >= 0xD800 && rune <= 0xDFFF)) {
-        throw const FormatException('Conteúdo do backup contém Unicode inválido');
-      }
       _validateContent(content);
       if (incoming.containsKey(id)) {
         throw const FormatException('ID duplicado no backup');
