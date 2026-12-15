@@ -162,6 +162,12 @@ class Notebook {
     return _record(_file(id));
   }
 
+  /// Read a single note for byte-faithful Markdown export.
+  String readMarkdown(String id) {
+    _checkFolder();
+    return _readNoteContent(_file(id), preserveBom: true);
+  }
+
   String _fileId(File file) =>
       file.uri.pathSegments.last.replaceFirst(RegExp(r'\.md$'), '');
 
