@@ -14,12 +14,21 @@ List<Map<String,String>> searchNotes(Directory folder,String query) {
  }
  results.sort((a,b)=>a['arquivo']!.compareTo(b['arquivo']!)); return results;
 }
-(int, int) parseSearchPage(List<String> options) {
+(int, int, String?) parseSearchPage(List<String> options, {bool allowTag=false}) {
  final seen=<String>{};
  var offset=0;
  var limit=100;
+ String? tag;
  for(var i=0; i<options.length; i+=2) {
   final flag=options[i];
+  if(flag=='--tag' && allowTag) {
+   if(!seen.add(flag) || i+1>=options.length ||
+       options[i+1].trim().isEmpty || options[i+1].startsWith('--')) {
+    throw const FormatException('Informe uma tag não vazia sem repetir --tag');
+   }
+   tag=options[i+1];
+   continue;
+  }
   if((flag!='--offset' && flag!='--limit') || !seen.add(flag) ||
       i+1>=options.length || !RegExp(r'^[0-9]+$').hasMatch(options[i+1])) {
    throw const FormatException('Use --offset N e/ou --limit N sem repetir opções');
@@ -29,7 +38,7 @@ List<Map<String,String>> searchNotes(Directory folder,String query) {
   if(flag=='--offset') offset=value;
   if(flag=='--limit') limit=value;
  }
- return (offset, limit);
+ return (offset, limit, tag);
 }
 
 int testSearchCli(Directory temp) {
@@ -61,6 +70,25 @@ int testSearchCli(Directory temp) {
    checks++;
   }
  }
+ File('${temp.path}/a.md').writeAsStringSync('# Aula\nProgramação #outro');
+ File('${temp.path}/c.md').writeAsStringSync('# Terceira\nHistória #estudo');
+ ProcessResult combined(List<String> options) => Process.runSync(
+   Platform.resolvedExecutable,
+   [Platform.script.toFilePath(), '--notes-search', temp.path, 'programacao', ...options],
+ );
+ final filtered=combined(['--tag','ESTUDO','--limit','1']);
+ if(filtered.exitCode!=0 || (jsonDecode(filtered.stdout as String) as List).single['id']!='b') {
+  throw StateError('Combinar termo com tag antes da paginação falhou');
+ }
+ checks++;
+ for(final invalid in [['--tag',''],['--tag'],['--tag','estudo','--tag','outro']]) {
+  final result=combined(invalid);
+  if(result.exitCode!=2 || (result.stdout as String).isNotEmpty) {
+   throw StateError('Tag inválida deveria falhar sem saída');
+  }
+  checks++;
+ }
+ File('${temp.path}/c.md').deleteSync();
  return checks;
 }
 
@@ -419,7 +447,7 @@ void main(List<String> args) {
      if(args.length==2) {
       listed=book.list();
      } else {
-      final (offset, limit)=parseSearchPage(args.sublist(2));
+      final (offset, limit, _)=parseSearchPage(args.sublist(2));
       listed=book.listPage(offset:offset,limit:limit);
      }
      print(json.convert(listed.map((n)=>n.toJson()).toList()));
@@ -435,9 +463,10 @@ void main(List<String> args) {
     case '--notes-search':
     case '--notes-tag':
      if(args.length<3) throw FormatException('Informe o termo de busca ou a tag');
-     final (offset, limit)=parseSearchPage(args.sublist(3));
+     final (offset, limit, tag)=parseSearchPage(args.sublist(3),allowTag:args[0]=='--notes-search');
+     if(args[0]=='--notes-search' && args[2].trim().isEmpty) throw const FormatException('Informe o termo de busca');
      final notes=args[0]=='--notes-search'
-       ? book.search(args[2],offset:offset,limit:limit)
+       ? book.search(args[2],tag:tag,offset:offset,limit:limit)
        : book.search('',tag:args[2],offset:offset,limit:limit);
      print(json.convert(notes.map((n)=>n.toJson()).toList()));
      return;
@@ -457,7 +486,7 @@ void main(List<String> args) {
      if(args.length==3) {
       sources=book.backlinks(args[2]);
      } else {
-      final (offset, limit)=parseSearchPage(args.sublist(3));
+      final (offset, limit, _)=parseSearchPage(args.sublist(3));
       sources=book.backlinks(args[2],offset:offset,limit:limit);
      }
      print(json.convert(sources.map((n)=>n.toJson()).toList()));
