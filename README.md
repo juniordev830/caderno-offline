@@ -28,7 +28,7 @@ Execute também `dart analyze bin` para verificar o código. O GitHub Actions re
 
 A interface de linha de comando está em `bin/main.dart`, as operações do caderno em `bin/notebook.dart` e os cenários de teste em `bin/notebook_test.dart`. Os dados de `examples/notas/` são fictícios.
 
-Busca apenas a pasta imediata e ignora maiúsculas e acentos do português. Por exemplo, `programacao` encontra `Programação`.
+Busca apenas a pasta imediata e ignora maiúsculas, acentos do português e espaços nas pontas do termo. Por exemplo, `programacao` encontra `Programação`.
 
 A proposta completa de evolução está em `ARQUITETURA.md`. As tecnologias propostas nessa arquitetura não devem ser interpretadas como dependências já implementadas.
 
@@ -82,7 +82,7 @@ notas existentes por padrão. Para conferir a capacidade, criação e importaç�
 
 **Limitações:** armazenamento local, sem sincronização remota, autenticação
 ou criptografia. Até 1 MB por nota e 10 mil notas por caderno; a busca
-considera apenas a pasta imediata e ignora maiúsculas e acentos do português.
+considera apenas a pasta imediata e ignora maiúsculas, acentos do português e espaços nas pontas do termo.
 A importação não oferece transação entre múltiplos arquivos
 em caso de falha do sistema operacional.
 
