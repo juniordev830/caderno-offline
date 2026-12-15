@@ -60,6 +60,12 @@ dart run bin/main.dart --notes-read examples/notas nova
 dart run bin/main.dart --notes-delete examples/notas nova
 ```
 
+Use `--notes-read PASTA ID --markdown` para recuperar uma única nota como
+Markdown, sem o envelope JSON, preservando BOM UTF-8, CRLF e a presença ou
+ausência de quebra de linha final. Redirecione para um arquivo fora do
+caderno, por exemplo `> copia-da-nota.md`, sem usar o arquivo original como
+destino. Sem a opção, o comando continua retornando JSON.
+
 `--notes-stats` e `--notes-export` abrangem o caderno inteiro: recebem
 apenas a pasta e rejeitam opções extras, sem gerar saída parcial.
 

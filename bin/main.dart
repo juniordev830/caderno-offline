@@ -415,6 +415,37 @@ int testWholeNotebookCommandsCli(Directory temp) {
  return checks;
 }
 
+int testRawReadCli(Directory temp) {
+ final notes=Directory('${temp.path}/leitura-bruta')..createSync();
+ final valid=File('${notes.path}/nota.md');
+ final content=utf8.encode('\uFEFF# Coração 😃\r\nSem quebra final');
+ valid.writeAsBytesSync(content);
+ File('${notes.path}/ilegivel.md').writeAsBytesSync([0xC3, 0x28]);
+ ProcessResult execute(List<String> options) => Process.runSync(
+  Platform.resolvedExecutable,
+  [Platform.script.toFilePath(),'--notes-read',notes.path,...options],
+  stdoutEncoding:null,
+ );
+ final raw=execute(['nota','--markdown']);
+ if(raw.exitCode!=0 || base64Encode(raw.stdout as List<int>)!=base64Encode(content)) {
+  throw StateError('Leitura Markdown não preservou os bytes exatos');
+ }
+ final structured=execute(['nota']);
+ if(structured.exitCode!=0 ||
+     jsonDecode(utf8.decode(structured.stdout as List<int>))['id']!='nota') {
+  throw StateError('A saída padrão de leitura precisa continuar JSON');
+ }
+ for(final rejected in [
+   ['ilegivel','--markdown'], ['ausente','--markdown'], ['nota','--outra']
+ ]) {
+  final result=execute(rejected);
+  if(result.exitCode!=2 || (result.stdout as List<int>).isNotEmpty) {
+   throw StateError('Leitura inválida não pode produzir saída');
+  }
+ }
+ return 5;
+}
+
 void main(List<String> args) {
  try {
   if(args.length==1 && args[0]=='--self-test') {
@@ -433,7 +464,7 @@ void main(List<String> args) {
     }
     cliChecks++;
     if(searchNotes(temp,'rust').length!=1 || searchNotes(temp,'ausente').isNotEmpty) throw StateError('Teste falhou');
-    cliChecks+=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testWholeNotebookCommandsCli(temp);
+    cliChecks+=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testWholeNotebookCommandsCli(temp)+testRawReadCli(temp);
    } finally {temp.deleteSync(recursive:true);}
    print('2 cenários originais + ' + runNotebookTests().toString() + ' cenários de notebook + $cliChecks de CLI OK'); return;
   }
@@ -492,8 +523,15 @@ void main(List<String> args) {
      print(json.convert(sources.map((n)=>n.toJson()).toList()));
      return;
     case '--notes-read':
-     if(args.length!=3) throw FormatException('Informe o ID da nota');
-     print(json.convert(book.read(args[2]).toJson()));
+     final markdown=args.length==4 && args[3]=='--markdown';
+     if(args.length!=3 && !markdown) {
+      throw const FormatException('Informe o ID da nota e, se desejar, --markdown');
+     }
+     if(markdown) {
+      stdout.add(utf8.encode(book.readMarkdown(args[2])));
+     } else {
+      print(json.convert(book.read(args[2]).toJson()));
+     }
      return;
     case '--notes-delete':
      if(args.length!=3) throw FormatException('Informe o ID da nota');
