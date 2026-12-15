@@ -37,6 +37,22 @@ int runNotebookTests() {
     }
   }
 
+  scenario('criação e atualização rejeitam substitutos Unicode isolados', () => withBook((book, folder) {
+    final source = File('${folder.path}/origem.md');
+    final original = '# Coração 😃';
+    book.create('origem', original);
+    final originalBytes = source.readAsBytesSync();
+    for (final codeUnit in [0xD800, 0xDFFF]) {
+      final invalid = String.fromCharCode(codeUnit);
+      fails(() => book.create('nova', invalid));
+      fails(() => book.update('origem', invalid));
+      ensure(!File('${folder.path}/nova.md').existsSync(), 'Nota inválida foi criada');
+      ensure(base64Encode(source.readAsBytesSync()) == base64Encode(originalBytes),
+          'Atualização inválida modificou bytes existentes');
+    }
+    ensure(book.update('origem', '$original �').content == '$original �',
+        'O caractere literal de substituição e o emoji são Unicode válido');
+  }));
   scenario('criação e leitura', () => withBook((book, folder) {
     final note = book.create('aula', '# Aula\nConteúdo');
     ensure(note.id == 'aula', 'ID incorreto');
