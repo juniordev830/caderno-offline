@@ -176,7 +176,23 @@ int testOutgoingLinksCli(Directory temp) {
    throw StateError('Links deve rejeitar fonte ausente ou argumentos extras');
   }
  }
- return 6;
+ final audit=Directory('${temp.path}/audit')..createSync();
+ File('${audit.path}/a.md').writeAsStringSync('[[missing]] [[missing]] [[b]]');
+ File('${audit.path}/b.md').writeAsStringSync('[[missing]] [[b]]');
+ File('${audit.path}/c.md').writeAsStringSync('sem links');
+ final resultAudit=Process.runSync(Platform.resolvedExecutable,
+     [Platform.script.toFilePath(),'--notes-link-audit',audit.path]);
+ if(resultAudit.exitCode!=0 ||
+     jsonEncode(jsonDecode(resultAudit.stdout as String))!=jsonEncode(
+         {'notesScanned':3,'notesWithMissingLinks':2,'missingReferences':2})) {
+  throw StateError('Auditoria deve retornar apenas contagens: ${resultAudit.stderr}');
+ }
+ final invalidAudit=Process.runSync(Platform.resolvedExecutable,
+     [Platform.script.toFilePath(),'--notes-link-audit',audit.path,'extra']);
+ if(invalidAudit.exitCode!=2 || invalidAudit.stdout!='') {
+  throw StateError('Auditoria não aceita argumentos extras');
+ }
+ return 8;
 }
 
 int testImportResumeCli(Directory temp) {
@@ -424,6 +440,10 @@ void main(List<String> args) {
        ? book.search(args[2],offset:offset,limit:limit)
        : book.search('',tag:args[2],offset:offset,limit:limit);
      print(json.convert(notes.map((n)=>n.toJson()).toList()));
+     return;
+    case '--notes-link-audit':
+     if(args.length!=2) throw const FormatException('Informe apenas a pasta do caderno');
+     print(json.convert(book.missingLinkSummary()));
      return;
     case '--notes-links':
      final missingOnly=args.length==4 && args[3]=='--missing-only';
