@@ -4,7 +4,7 @@ import 'notebook.dart';
 import 'notebook_test.dart';
 List<Map<String,String>> searchNotes(Directory folder,String query) {
  if(!folder.existsSync() || query.trim().isEmpty) throw FormatException('Pasta e termo de busca são obrigatórios');
- final term = foldSearchText(query);
+ final term = foldSearchText(query.trim());
  final results=<Map<String,String>>[];
  for(final entry in folder.listSync(followLinks:false)) {
   if(entry is! File || !entry.path.toLowerCase().endsWith('.md')) continue;
@@ -379,8 +379,17 @@ void main(List<String> args) {
    try {
     File('${temp.path}/a.md').writeAsStringSync('# Aula\nEstudo de Rust');
     File('${temp.path}/b.txt').writeAsStringSync('Rust');
+    final legacy=Process.runSync(
+     Platform.resolvedExecutable,
+     [Platform.script.toFilePath(),temp.path,'  rUsT  '],
+    );
+    if(legacy.exitCode!=0 ||
+        (jsonDecode(legacy.stdout as String) as List).singleOrNull?['arquivo']!='a.md') {
+     throw StateError('Busca legada deve aceitar espaços nas pontas do termo');
+    }
+    cliChecks++;
     if(searchNotes(temp,'rust').length!=1 || searchNotes(temp,'ausente').isNotEmpty) throw StateError('Teste falhou');
-    cliChecks=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testWholeNotebookCommandsCli(temp);
+    cliChecks+=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testWholeNotebookCommandsCli(temp);
    } finally {temp.deleteSync(recursive:true);}
    print('2 cenários originais + ' + runNotebookTests().toString() + ' cenários de notebook + $cliChecks de CLI OK'); return;
   }
