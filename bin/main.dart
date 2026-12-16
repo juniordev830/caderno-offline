@@ -446,6 +446,36 @@ int testRawReadCli(Directory temp) {
  return 5;
 }
 
+int testMetadataOnlyCli(Directory temp) {
+ final notes=Directory('${temp.path}/metadados')..createSync();
+ final source=File('${notes.path}/a.md');
+ final original=utf8.encode('\uFEFF# Título fictício\r\nNão compartilhar #estudo');
+ source.writeAsBytesSync(original);
+ File('${notes.path}/b.md').writeAsStringSync('# Segunda');
+ ProcessResult execute(List<String> flags) => Process.runSync(
+  Platform.resolvedExecutable,
+  [Platform.script.toFilePath(),'--notes-list',notes.path,...flags],
+ );
+ final result=execute(['--limit','1','--metadata-only']);
+ if(result.exitCode!=0) throw StateError('Listagem de metadados falhou');
+ final item=(jsonDecode(result.stdout as String) as List).single as Map;
+ if(item['id']!='a' || item['title']!='Título fictício' ||
+     item['tags'].single!='estudo' || !item.containsKey('modified_at') ||
+     item.containsKey('content') || (result.stdout as String).contains('Não compartilhar')) {
+  throw StateError('Metadados incompletos ou conteúdo divulgado');
+ }
+ final all=execute(['--metadata-only']);
+ final standard=execute([]);
+ final duplicate=execute(['--metadata-only','--metadata-only']);
+ if(all.exitCode!=0 || (jsonDecode(all.stdout as String) as List).length!=2 ||
+     standard.exitCode!=0 || !(jsonDecode(standard.stdout as String) as List).first.containsKey('content') ||
+     duplicate.exitCode!=2 || (duplicate.stdout as String).isNotEmpty ||
+     base64Encode(source.readAsBytesSync())!=base64Encode(original)) {
+  throw StateError('Listagem alterou o padrão, aceitou duplicata ou mudou a nota');
+ }
+ return 4;
+}
+
 void main(List<String> args) {
  try {
   if(args.length==1 && args[0]=='--self-test') {
@@ -464,7 +494,7 @@ void main(List<String> args) {
     }
     cliChecks++;
     if(searchNotes(temp,'rust').length!=1 || searchNotes(temp,'ausente').isNotEmpty) throw StateError('Teste falhou');
-    cliChecks+=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testWholeNotebookCommandsCli(temp)+testRawReadCli(temp);
+    cliChecks+=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testWholeNotebookCommandsCli(temp)+testRawReadCli(temp)+testMetadataOnlyCli(temp);
    } finally {temp.deleteSync(recursive:true);}
    print('2 cenários originais + ' + runNotebookTests().toString() + ' cenários de notebook + $cliChecks de CLI OK'); return;
   }
@@ -474,14 +504,20 @@ void main(List<String> args) {
    final json=const JsonEncoder.withIndent('  ');
    switch(args[0]) {
     case '--notes-list':
+     final metadataOnly=args.length>2 && args.last=='--metadata-only';
+     final pageArgs=args.sublist(2, args.length-(metadataOnly ? 1 : 0));
      final List<NoteRecord> listed;
-     if(args.length==2) {
+     if(pageArgs.isEmpty) {
       listed=book.list();
      } else {
-      final (offset, limit, _)=parseSearchPage(args.sublist(2));
+      final (offset, limit, _)=parseSearchPage(pageArgs);
       listed=book.listPage(offset:offset,limit:limit);
      }
-     print(json.convert(listed.map((n)=>n.toJson()).toList()));
+     print(json.convert(listed.map((n) {
+      final record=n.toJson();
+      if(metadataOnly) record.remove('content');
+      return record;
+     }).toList()));
      return;
     case '--notes-stats':
      if(args.length!=2) throw const FormatException('Informe apenas a pasta; este comando abrange o caderno inteiro');
