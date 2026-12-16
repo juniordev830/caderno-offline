@@ -24,6 +24,21 @@ dart run bin/main.dart --self-test
 
 Execute também `dart analyze bin` para verificar o código. O GitHub Actions repete as duas verificações com Dart 3.5.4.
 
+## Arquitetura em um mapa
+
+```mermaid
+flowchart TD
+    Pessoa["Pessoa no terminal"] --> CLI["bin/main.dart · comandos e argumentos"]
+    CLI --> Livro["bin/notebook.dart · busca, edição e backup"]
+    Livro -->|lê e grava| Notas["Pasta local de notas Markdown"]
+    Livro -->|exporta ou importa| Backup["Backup JSON versionado"]
+    CLI -->|filtra e pagina| Saida["Saída no terminal · JSON ou Markdown"]
+```
+
+A [CLI](bin/main.dart) encaminha os comandos ao [caderno](bin/notebook.dart),
+que mantém as notas na pasta indicada. O backup é separado; as consultas
+imprimem o resultado sem publicar nada na rede.
+
 ## Organização e limites
 
 A interface de linha de comando está em `bin/main.dart`, as operações do caderno em `bin/notebook.dart` e os cenários de teste em `bin/notebook_test.dart`. Os dados de `examples/notas/` são fictícios.
