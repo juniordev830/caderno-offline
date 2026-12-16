@@ -60,6 +60,11 @@ dart run bin/main.dart --notes-read examples/notas nova
 dart run bin/main.dart --notes-delete examples/notas nova
 ```
 
+Para consultar uma nota por ID sem devolver o corpo em JSON, use
+`--notes-read PASTA ID --metadata-only`. A saída inclui ID, título, tags e
+data de modificação; título e tags ainda podem conter dados privados.
+O modo não modifica a nota nem abre as outras notas da pasta.
+
 Use `--notes-read PASTA ID --markdown` para recuperar uma única nota como
 Markdown, sem o envelope JSON, preservando BOM UTF-8, CRLF e a presença ou
 ausência de quebra de linha final. Redirecione para um arquivo fora do

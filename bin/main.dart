@@ -435,7 +435,16 @@ int testRawReadCli(Directory temp) {
      jsonDecode(utf8.decode(structured.stdout as List<int>))['id']!='nota') {
   throw StateError('A saída padrão de leitura precisa continuar JSON');
  }
+ final metadata=execute(['nota','--metadata-only']);
+ if(metadata.exitCode!=0) throw StateError('Leitura de metadados falhou');
+ final record=jsonDecode(utf8.decode(metadata.stdout as List<int>)) as Map;
+ if(record['id']!='nota' || record['title']!='Coração 😃' ||
+     record['tags'] is! List || record['modified_at'] is! String ||
+     record.containsKey('content')) {
+  throw StateError('Metadados individuais incompletos ou conteúdo divulgado');
+ }
  for(final rejected in [
+   ['nota','--metadata-only','--markdown'], ['ilegivel','--metadata-only'],
    ['ilegivel','--markdown'], ['ausente','--markdown'], ['nota','--outra']
  ]) {
   final result=execute(rejected);
@@ -443,7 +452,7 @@ int testRawReadCli(Directory temp) {
    throw StateError('Leitura inválida não pode produzir saída');
   }
  }
- return 5;
+ return 8;
 }
 
 int testMetadataOnlyCli(Directory temp) {
@@ -560,13 +569,16 @@ void main(List<String> args) {
      return;
     case '--notes-read':
      final markdown=args.length==4 && args[3]=='--markdown';
-     if(args.length!=3 && !markdown) {
-      throw const FormatException('Informe o ID da nota e, se desejar, --markdown');
+     final metadataOnly=args.length==4 && args[3]=='--metadata-only';
+     if(args.length!=3 && !markdown && !metadataOnly) {
+      throw const FormatException('Informe o ID da nota e, se desejar, --markdown ou --metadata-only');
      }
      if(markdown) {
       stdout.add(utf8.encode(book.readMarkdown(args[2])));
      } else {
-      print(json.convert(book.read(args[2]).toJson()));
+      final record=book.read(args[2]).toJson();
+      if(metadataOnly) record.remove('content');
+      print(json.convert(record));
      }
      return;
     case '--notes-delete':
