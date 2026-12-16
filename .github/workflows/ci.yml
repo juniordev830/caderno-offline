@@ -10,5 +10,16 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - name: Preparar SDK oficial Dart 3.5.4
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/dartsdk-linux-x64-release.zip"
+          curl -fsSL --retry 3 https://storage.googleapis.com/dart-archive/channels/stable/release/3.5.4/sdk/dartsdk-linux-x64-release.zip -o "$sdk"
+          printf '%s  %s\n' '8d0c5e34f2a9d6b9f5ebf05252ae1703893f6087d547c631b390aef2d0cd6967' "$sdk" | sha256sum --check --strict
+          unzip -q "$sdk" -d "$RUNNER_TEMP/dart-3.5.4"
+          printf '%s\n' "$RUNNER_TEMP/dart-3.5.4/dart-sdk/bin" >> "$GITHUB_PATH"
       - name: Analisar e testar
-        run: docker run --rm -v "$PWD:/work" -w /work dart:3.5.4@sha256:3f3877b9a75a1695dd284151d2dab5787bc6cefd04313b6a8e0bee98230d347b sh -c 'dart analyze bin && dart run bin/main.dart --self-test'
+        run: |
+          dart analyze bin
+          dart run bin/main.dart --self-test
