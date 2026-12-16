@@ -79,6 +79,13 @@ continua retornando todas as notas sem opções. Ao usar uma ou ambas as opçõe
 de paginação na listagem, o limite padrão é 100, a ordem é por ID e apenas o
 conteúdo das notas da página é lido. Uma página além do fim retorna `[]`.
 
+Para listar sem incluir o corpo das notas, acrescente `--metadata-only` **ao
+final** do comando `--notes-list`, por exemplo:
+`dart run bin/main.dart --notes-list examples/notas --limit 20 --metadata-only`.
+A saída ainda inclui IDs, títulos, etiquetas e datas; confira esses campos
+antes de compartilhar. O comando mantém a ordenação e a paginação, lê as
+notas para obter títulos e etiquetas e não altera seus arquivos.
+
 Os IDs aceitam apenas letras, números, hífen e underscore. Caminhos com `../`,
 links simbólicos e arquivos não Markdown são rejeitados ou ignorados.
 A gravação usa arquivo temporário e renomeação atômica. Os comandos de
