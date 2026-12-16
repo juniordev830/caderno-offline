@@ -90,6 +90,9 @@ final** do comando `--notes-list`, por exemplo:
 A saída ainda inclui IDs, títulos, etiquetas e datas; confira esses campos
 antes de compartilhar. O comando mantém a ordenação e a paginação, lê as
 notas para obter títulos e etiquetas e não altera seus arquivos.
+Como último argumento, `--metadata-only` também funciona em `--notes-search`
+e `--notes-tag`, preservando filtros e paginação. A busca ainda lê o corpo
+local para encontrar correspondências, mas não o inclui na saída.
 
 Os IDs aceitam apenas letras, números, hífen e underscore. Caminhos com `../`,
 links simbólicos e arquivos não Markdown são rejeitados ou ignorados.

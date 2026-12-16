@@ -482,7 +482,18 @@ int testMetadataOnlyCli(Directory temp) {
      base64Encode(source.readAsBytesSync())!=base64Encode(original)) {
   throw StateError('Listagem alterou o padrão, aceitou duplicata ou mudou a nota');
  }
- return 4;
+ for(final flags in [
+   ['--notes-search','compartilhar','--tag','estudo','--limit','1'],
+   ['--notes-tag','estudo','--limit','1']
+ ]) {
+  final result=Process.runSync(Platform.resolvedExecutable,
+   [Platform.script.toFilePath(),flags.first,notes.path,...flags.skip(1),'--metadata-only']);
+  if(result.exitCode!=0 || (result.stdout as String).contains('Não compartilhar') ||
+      (jsonDecode(result.stdout as String) as List).single.containsKey('content')) {
+   throw StateError('Busca ou filtro de etiqueta divulgou o corpo da nota');
+  }
+ }
+ return 6;
 }
 
 void main(List<String> args) {
@@ -539,12 +550,18 @@ void main(List<String> args) {
     case '--notes-search':
     case '--notes-tag':
      if(args.length<3) throw FormatException('Informe o termo de busca ou a tag');
-     final (offset, limit, tag)=parseSearchPage(args.sublist(3),allowTag:args[0]=='--notes-search');
+     final metadataOnly=args.length>3 && args.last=='--metadata-only';
+     final flags=args.sublist(3,args.length-(metadataOnly ? 1 : 0));
+     final (offset, limit, tag)=parseSearchPage(flags,allowTag:args[0]=='--notes-search');
      if(args[0]=='--notes-search' && args[2].trim().isEmpty) throw const FormatException('Informe o termo de busca');
      final notes=args[0]=='--notes-search'
        ? book.search(args[2],tag:tag,offset:offset,limit:limit)
        : book.search('',tag:args[2],offset:offset,limit:limit);
-     print(json.convert(notes.map((n)=>n.toJson()).toList()));
+     print(json.convert(notes.map((n) {
+      final record=n.toJson();
+      if(metadataOnly) record.remove('content');
+      return record;
+     }).toList()));
      return;
     case '--notes-link-audit':
      if(args.length!=2) throw const FormatException('Informe apenas a pasta do caderno');
