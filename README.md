@@ -26,13 +26,28 @@ Execute também `dart analyze bin` para verificar o código. O GitHub Actions re
 
 ## Arquitetura em um mapa
 
+<!-- gitdiagram:inicio -->
+[![GitDiagram — arquitetura interativa](https://gitdiagram.com/juniordev830/caderno-offline/diagram.png)](https://gitdiagram.com/juniordev830/caderno-offline)
+
+[Explorar arquitetura interativa no GitDiagram](https://gitdiagram.com/juniordev830/caderno-offline). A imagem acompanha a versão gerada no serviço; o Mermaid abaixo mantém um mapa local versionado.
+<!-- gitdiagram:fim -->
+
 ```mermaid
+%%{init: {"theme":"base","themeVariables":{"primaryTextColor":"#17243b","lineColor":"#8a72aa","edgeLabelBackground":"#f4f0fa","tertiaryTextColor":"#17243b"},"flowchart":{"curve":"basis","nodeSpacing":24,"rankSpacing":36}}}%%
 flowchart TD
     Pessoa["Pessoa no terminal"] --> CLI["bin/main.dart · comandos e argumentos"]
     CLI --> Livro["bin/notebook.dart · busca, edição e backup"]
     Livro -->|lê e grava| Notas["Pasta local de notas Markdown"]
     Livro -->|exporta ou importa| Backup["Backup JSON versionado"]
     CLI -->|filtra e pagina| Saida["Saída no terminal · JSON ou Markdown"]
+    classDef blue fill:#e5edff,stroke:#7893c0,color:#17243b
+    classDef green fill:#e1f2e8,stroke:#6a9c80,color:#17243b
+    classDef peach fill:#faeadb,stroke:#b18b67,color:#17243b
+    classDef rose fill:#f6e2ee,stroke:#b483a4,color:#17243b
+    class Pessoa,CLI blue
+    class Livro green
+    class Notas,Backup rose
+    class Saida peach
 ```
 
 A [CLI](bin/main.dart) encaminha os comandos ao [caderno](bin/notebook.dart),
