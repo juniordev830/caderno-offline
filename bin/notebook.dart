@@ -58,12 +58,24 @@ class Notebook {
   }
 
   void _checkFolder() {
-    if (!folder.existsSync()) {
-      throw const FileSystemException('Pasta de notas inexistente');
-    }
-    if (FileSystemEntity.typeSync(folder.path, followLinks: false) ==
-        FileSystemEntityType.link) {
-      throw const FormatException('Pasta simbólica não permitida');
+    // Reject links in every path component, not only at the selected leaf.
+    // Otherwise a normal-looking child directory can escape through a
+    // symlinked parent and read or write outside the chosen notebook folder.
+    var current = folder.absolute;
+    while (true) {
+      final type = FileSystemEntity.typeSync(current.path, followLinks: false);
+      if (type == FileSystemEntityType.link) {
+        throw const FormatException('Pasta ou ancestral simbólico não permitido');
+      }
+      if (type == FileSystemEntityType.notFound) {
+        throw const FileSystemException('Pasta de notas inexistente');
+      }
+      if (type != FileSystemEntityType.directory) {
+        throw const FormatException('Caminho de notas não é uma pasta');
+      }
+      final parent = current.parent;
+      if (parent.path == current.path) break;
+      current = parent;
     }
   }
 

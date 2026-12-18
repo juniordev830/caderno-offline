@@ -494,5 +494,17 @@ int runNotebookTests() {
     fails(() => book.outgoingLinks('alias'));
   }));
 
+  scenario('pasta com ancestral simbólico é rejeitada', () => withBook((book, folder) {
+    final target = Directory(folder.path + '/real')..createSync();
+    final notes = Directory(target.path + '/notes')..createSync();
+    File(notes.path + '/existente.md').writeAsStringSync('# Fora da pasta escolhida');
+    final alias = Link(folder.path + '/alias')..createSync(target.path);
+    final nestedBook = Notebook(Directory(alias.path + '/notes'));
+    fails(() => nestedBook.list());
+    fails(() => nestedBook.create('nova', '# Nova'));
+    ensure(!File(notes.path + '/nova.md').existsSync(),
+        'A pasta ancestral simbólica não deve permitir gravação fora do caminho escolhido');
+  }));
+
   return passed;
 }
