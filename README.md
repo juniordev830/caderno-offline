@@ -24,26 +24,29 @@ dart run bin/main.dart --self-test
 
 Execute também `dart analyze bin` para verificar o código. O GitHub Actions repete as duas verificações com Dart 3.5.4.
 
+<!-- mapa-arquitetura: referencia-2026-12-17 -->
 ## Arquitetura em um mapa
 
-Mapa de arquitetura no estilo GitDiagram, renderizado nativamente pelo GitHub.
-
 ```mermaid
-%%{init: {"theme":"base","themeVariables":{"primaryTextColor":"#17243b","lineColor":"#8a72aa","edgeLabelBackground":"#f4f0fa","tertiaryTextColor":"#17243b"},"flowchart":{"curve":"basis","nodeSpacing":24,"rankSpacing":36}}}%%
 flowchart TD
-    Pessoa["Pessoa no terminal"] --> CLI["bin/main.dart · comandos e argumentos"]
-    CLI --> Livro["bin/notebook.dart · busca, edição e backup"]
-    Livro -->|lê e grava| Notas["Pasta local de notas Markdown"]
-    Livro -->|exporta ou importa| Backup["Backup JSON versionado"]
-    CLI -->|filtra e pagina| Saida["Saída no terminal · JSON ou Markdown"]
-    classDef blue fill:#e5edff,stroke:#7893c0,color:#17243b
-    classDef green fill:#e1f2e8,stroke:#6a9c80,color:#17243b
-    classDef peach fill:#faeadb,stroke:#b18b67,color:#17243b
-    classDef rose fill:#f6e2ee,stroke:#b483a4,color:#17243b
-    class Pessoa,CLI blue
-    class Livro green
-    class Notas,Backup rose
-    class Saida peach
+    subgraph MAPA["Fluxo do projeto"]
+        A("Pessoa no terminal")
+        B("Argumentos, filtros e paginação<br/>bin/main.dart")
+        C("Busca, edição e backup<br/>bin/notebook.dart")
+        D("Notas Markdown locais")
+        E("Backup JSON versionado")
+        F("Saída JSON ou Markdown<br/>bin/main.dart")
+        A -->|"chama comando"| B
+        B -->|"consulta ou atualiza o caderno"| C
+        C -->|"lê e grava"| D
+        C -->|"exporta, valida ou restaura"| E
+        B -->|"formata resultados"| F
+    end
+    classDef entrada fill:#f1f3ff,stroke:#8b80ad,color:#222440;
+    classDef resultado fill:#e6f4ea,stroke:#82a993,color:#20362b;
+    class A,B,C entrada;
+    class D,E,F resultado;
+    style MAPA fill:#e4e8fb,stroke:#9b8cba,color:#232642;
 ```
 
 A [CLI](bin/main.dart) encaminha os comandos ao [caderno](bin/notebook.dart),
