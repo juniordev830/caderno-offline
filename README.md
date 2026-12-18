@@ -24,15 +24,29 @@ dart run bin/main.dart --self-test
 
 Execute também `dart analyze bin` para verificar o código. O GitHub Actions repete as duas verificações com Dart 3.5.4.
 
+<!-- mapa-arquitetura: referencia-2026-12-17 -->
 ## Arquitetura em um mapa
 
 ```mermaid
 flowchart TD
-    Pessoa["Pessoa no terminal"] --> CLI["bin/main.dart · comandos e argumentos"]
-    CLI --> Livro["bin/notebook.dart · busca, edição e backup"]
-    Livro -->|lê e grava| Notas["Pasta local de notas Markdown"]
-    Livro -->|exporta ou importa| Backup["Backup JSON versionado"]
-    CLI -->|filtra e pagina| Saida["Saída no terminal · JSON ou Markdown"]
+    subgraph MAPA["Fluxo do projeto"]
+        A("Pessoa no terminal")
+        B("Argumentos, filtros e paginação<br/>bin/main.dart")
+        C("Busca, edição e backup<br/>bin/notebook.dart")
+        D("Notas Markdown locais")
+        E("Backup JSON versionado")
+        F("Saída JSON ou Markdown<br/>bin/main.dart")
+        A -->|"chama comando"| B
+        B -->|"consulta ou atualiza o caderno"| C
+        C -->|"lê e grava"| D
+        C -->|"exporta, valida ou restaura"| E
+        B -->|"formata resultados"| F
+    end
+    classDef entrada fill:#f1f3ff,stroke:#8b80ad,color:#222440;
+    classDef resultado fill:#e6f4ea,stroke:#82a993,color:#20362b;
+    class A,B,C entrada;
+    class D,E,F resultado;
+    style MAPA fill:#e4e8fb,stroke:#9b8cba,color:#232642;
 ```
 
 A [CLI](bin/main.dart) encaminha os comandos ao [caderno](bin/notebook.dart),
