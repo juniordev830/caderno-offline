@@ -1,50 +1,46 @@
-# Arquitetura proposta — Caderno Offline
+# Arquitetura implementada — Caderno Offline
 
-## Objetivo
+## Objetivo e stack atual
 
-Anotações em Markdown com busca, armazenamento local e exportação.
+CLI Dart 3.5+ sem dependências externas. Armazena notas Markdown locais, busca
+texto e etiquetas, verifica referências simples e organiza cópias de segurança.
+Flutter e Drift foram considerados para uma evolução móvel, mas não fazem
+parte da implementação atual.
 
-## Escolha técnica
+## Componentes e responsabilidades
 
-Caderno móvel com dados locais, busca e exportação antes de qualquer sincronização.
-
-Stack proposta: Dart, Flutter, Markdown e Drift.
-
-## Conceitos de domínio a detalhar
-
-- Nota
-- Etiqueta
-- Exportação
-
-## Responsabilidades
-
-| Camada | Responsabilidade |
+| Arquivo | Responsabilidade |
 | --- | --- |
-| Entrada e interface | Receber dados, mostrar validações e apresentar o resultado |
-| Casos de uso | Coordenar cada operação do escopo inicial |
-| Domínio | Definir regras, invariantes e transformações sem depender da interface |
-| Adaptadores | Isolar arquivos, persistência e serviços externos quando forem adicionados |
+| [bin/main.dart](bin/main.dart) | Argumentos, busca legada, paginação, saída JSON/Markdown e códigos de saída |
+| [bin/notebook.dart](bin/notebook.dart) | Regras de ID, tags e links, leitura limitada, CRUD, exportação, validação e prévia/importação |
+| [bin/notebook_test.dart](bin/notebook_test.dart) | Cenários de domínio com arquivos temporários |
+| [examples/notas](examples/notas) | Notas fictícias para uma primeira execução |
 
-A estrutura de código será ajustada às convenções de Dart; estas camadas descrevem responsabilidades e não impõem uma quantidade fixa de pastas.
+O [mapa do README](README.md#arquitetura-em-um-mapa) representa esse fluxo.
+Não existe servidor ou banco de dados: a pasta de notas é a fonte de verdade.
 
-## Entregas por etapas
+## Formato e invariantes
 
-1. Escrever um cenário de uso com entrada e resultado esperado.
-2. Implementar a menor operação útil e tratar entrada inválida.
-3. Concluir os demais itens do escopo inicial.
-4. Adicionar persistência ou integração somente onde o fluxo precisar.
-5. Registrar instalação, execução, validação e limitações.
+Cada nota gerenciada é um arquivo `ID.md`, até 1.000.000 bytes, em UTF-8;
+o ID contém 1–80 caracteres ASCII (letras/dígitos, hífen e underscore,
+iniciando com letra ou dígito). O caderno permite até 10.000 notas.
+A busca legada também aceita arquivos com extensão Markdown em maiúsculas.
+O backup JSON versionado conserva conteúdo e IDs, inclusive BOM e quebras de
+linha. O importador valida o conjunto antes de gravar e, por padrão, não
+substitui notas existentes. A opção explícita de retomada pula notas idênticas.
 
-## Escopo funcional
+## Integridade e limites
 
-- [ ] Editar notas em Markdown
-- [ ] Buscar no conteúdo
-- [ ] Exportar e importar notas
+A escrita temporária com renomeação protege a nota individual, mas não constitui
+transação de toda a importação nem coordena edições simultâneas. Pastas e
+ancestrais simbólicos são recusados; isto não garante proteção contra trocas
+concorrentes no sistema de arquivos. A saída padrão pode conter dados privados;
+use projeções de metadados ou contagens quando apropriado. Não há autenticação,
+criptografia ou transmissão remota.
 
-## Dados e integrações
+## Validação e evolução
 
-Não há serviços externos conectados nem dados reais neste pacote. Exemplos devem ser fictícios. Projetos que consultarem fontes públicas devem registrar a fonte, a data e as condições de uso junto dos dados importados.
-
-## Estado de validação
-
-A especificação foi preparada. Compilação e testes da aplicação ainda não se aplicam porque o código não foi implementado.
+Execute `dart analyze bin` e `dart run bin/main.dart --self-test` da raiz.
+O CI usa Dart 3.5.4. O guia de validação e os exemplos do README descrevem os
+cenários reproduzíveis. Interface móvel, sincronização e criptografia permanecem
+possibilidades futuras, não capacidades comprovadas.
