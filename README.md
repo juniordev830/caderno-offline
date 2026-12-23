@@ -6,15 +6,32 @@ Anotações em Markdown com busca, armazenamento local e exportação.
 
 ## Implementado na primeira versão
 
-**Dart — núcleo executável de domínio.** Busca textual em arquivos Markdown locais, ignora links e outros formatos e exporta títulos e nomes das notas em JSON.
+**Dart — CLI funcional, sem dependências externas.** Busca, edição, etiquetas, paginação, auditoria de referências e backup local de notas Markdown. Não é ainda um aplicativo Flutter.
 
 ## Como executar
 
-Instale Dart SDK 3.5 ou compatível. Não há pacotes externos. Os comandos abaixo partem da raiz do repositório.
+Instale Dart SDK 3.5 ou compatível. Não há pacotes externos. Os comandos abaixo partem da raiz do repositório. Sucesso retorna código 0; comando inválido ou falha retorna 2.
 
 ```sh
 dart run bin/main.dart examples/notas engenharia
 ```
+
+Para experimentar sem editar os exemplos, em Bash:
+
+```sh
+demo=$(mktemp -d)
+mkdir "$demo/notas" "$demo/restaurado"
+printf '# Engenharia\nProgramação #estudo\n' > "$demo/entrada.md"
+dart run bin/main.dart --notes-create "$demo/notas" aula "$demo/entrada.md"
+dart run bin/main.dart --notes-search "$demo/notas" programacao --tag estudo --metadata-only
+dart run bin/main.dart --notes-export "$demo/notas" > "$demo/backup.json"
+dart run bin/main.dart --notes-import-preview "$demo/restaurado" "$demo/backup.json"
+dart run bin/main.dart --notes-import "$demo/restaurado" "$demo/backup.json"
+dart run bin/main.dart --notes-read "$demo/restaurado" aula --markdown
+```
+
+A restauração usa uma pasta nova; os arquivos de origem permanecem intactos.
+O backup é texto JSON e contém as notas: guarde-o em um local de confiança.
 
 ## Testes
 
@@ -31,8 +48,8 @@ Execute também `dart analyze bin` para verificar o código. O GitHub Actions re
 flowchart TD
     subgraph MAPA["Fluxo do projeto"]
         A("Pessoa no terminal")
-        B("Argumentos, filtros e paginação<br/>bin/main.dart")
-        C("Busca, edição e backup<br/>bin/notebook.dart")
+        B("CLI, busca legada e filtros<br/>bin/main.dart")
+        C("Validação de caminhos, notas e backup<br/>bin/notebook.dart")
         D("Notas Markdown locais")
         E("Backup JSON versionado")
         F("Saída JSON ou Markdown<br/>bin/main.dart")
@@ -47,6 +64,7 @@ flowchart TD
     class A,B,C entrada;
     class D,E,F resultado;
     style MAPA fill:#e4e8fb,stroke:#9b8cba,color:#232642;
+    linkStyle default stroke:#51466e,stroke-width:2px;
 ```
 
 A [CLI](bin/main.dart) encaminha os comandos ao [caderno](bin/notebook.dart),
@@ -59,13 +77,13 @@ A interface de linha de comando está em `bin/main.dart`, as operações do cade
 
 Busca apenas a pasta imediata e ignora maiúsculas, acentos do português e espaços nas pontas do termo. Por exemplo, `programacao` encontra `Programação`.
 
-A proposta completa de evolução está em `ARQUITETURA.md`. As tecnologias propostas nessa arquitetura não devem ser interpretadas como dependências já implementadas.
+A [arquitetura implementada](ARQUITETURA.md) distingue a CLI atual das possibilidades de evolução móvel.
 
 Licença: ainda não definida.
 
 ## Caderno offline ampliado
 
-A busca original foi preservada. A nova classe `Notebook` oferece CRUD de
+A busca original foi preservada. A classe `Notebook` oferece criação, consulta, atualização e exclusão (CRUD) de
 notas Markdown, títulos, tags, paginação, estatísticas e backup JSON versionado.
 Tags no formato `#nome` aceitam de **2 a 32** caracteres ASCII (`A-Z`, `a-z`,
 `0-9`, `_` e `-`). Hashtags maiores são ignoradas por completo, sem truncar a
@@ -125,6 +143,10 @@ local para encontrar correspondências, mas não o inclui na saída.
 
 Os IDs aceitam apenas letras, números, hífen e underscore. Caminhos com `../`,
 links simbólicos e arquivos não Markdown são rejeitados ou ignorados.
+A pasta do caderno e todos os seus diretórios ancestrais devem ser caminhos
+reais, sem links simbólicos. Isso vale também para o comando de busca legado
+(`PASTA TERMO`). Selecione a pasta real em vez de um atalho. Essa
+checagem não garante proteção contra alterações concorrentes do sistema de arquivos.
 A gravação usa arquivo temporário e renomeação atômica. Os comandos de
 criação e edição preservam o BOM UTF-8 e as quebras de linha da fonte. O
 limite de 1 MB é aplicado ao arquivo original, incluindo o BOM.
@@ -169,7 +191,7 @@ A opção explícita `overwrite: true` permite substituir notas já existentes, 
 
 O [guia de validação e evolução](docs/GUIA_DE_VALIDACAO.md) registra o estado atual, os testes e os próximos incrementos deste projeto.
 
-### Links internos e referências reversas (incremento em revisão)
+### Links internos e referências reversas
 
 O comando `dart run bin/main.dart --notes-backlinks examples/notas ID` encontra notas que contêm o texto `[[ID]]` apontando para uma nota existente. Ele não segue caminhos arbitrários, não acessa a internet e não modifica arquivos. Esta versão detecta apenas IDs simples e não faz parsing completo de Markdown (referências dentro de blocos de código podem aparecer como links).
 

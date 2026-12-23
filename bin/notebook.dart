@@ -57,7 +57,10 @@ class Notebook {
     return File(folder.path + Platform.pathSeparator + id + '.md');
   }
 
-  void _checkFolder() {
+  void _checkFolder() => checkFolder(folder);
+
+  /// Applies the same folder policy to the notebook and the legacy search.
+  static void checkFolder(Directory folder) {
     // Reject links in every path component, not only at the selected leaf.
     // Otherwise a normal-looking child directory can escape through a
     // symlinked parent and read or write outside the chosen notebook folder.

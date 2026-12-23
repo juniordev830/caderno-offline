@@ -4,12 +4,15 @@ import 'notebook.dart';
 import 'notebook_test.dart';
 List<Map<String,String>> searchNotes(Directory folder,String query) {
  if(!folder.existsSync() || query.trim().isEmpty) throw FormatException('Pasta e termo de busca são obrigatórios');
+ Notebook.checkFolder(folder);
  final term = foldSearchText(query.trim());
  final results=<Map<String,String>>[];
  for(final entry in folder.listSync(followLinks:false)) {
   if(entry is! File || !entry.path.toLowerCase().endsWith('.md')) continue;
-  if(entry.lengthSync()>1000000) throw FormatException('Nota maior que 1 MB');
-  final text=entry.readAsStringSync();
+  // Use the bounded reader even if the file grows while being read.
+  var text=Notebook.readMarkdownSource(entry);
+  if(text.startsWith('\uFEFF')) text=text.substring(1);
+  if(text.contains('\u0000')) throw const FormatException('Conteúdo contém byte NUL');
   if(foldSearchText(text).contains(term)) results.add({'arquivo':entry.uri.pathSegments.last,'titulo':text.split('\n').first.replaceFirst(RegExp(r'^#+\s*'),'').trim()});
  }
  results.sort((a,b)=>a['arquivo']!.compareTo(b['arquivo']!)); return results;
@@ -496,6 +499,73 @@ int testMetadataOnlyCli(Directory temp) {
  return 6;
 }
 
+int testNotebookPathCli(Directory temp) {
+ final parent=Directory('${temp.path}/pasta-real')..createSync();
+ final notes=Directory('${parent.path}/notas')..createSync();
+ final note=File('${notes.path}/ficticia.md')..writeAsStringSync('# Nota fictícia\ntexto de teste');
+ final original=base64Encode(note.readAsBytesSync());
+ final alias=Link('${temp.path}/atalho')..createSync(parent.path);
+ final selected='${alias.path}/notas';
+ final source=File('${temp.path}/conteudo-teste.md')..writeAsStringSync('# Nova nota');
+ final backup=File('${temp.path}/backup-teste.json')..writeAsStringSync(
+  jsonEncode({'version':1,'notes':[{'id':'nova','content':'# Nova nota'}]}));
+ ProcessResult run(List<String> args) => Process.runSync(
+  Platform.resolvedExecutable,[Platform.script.toFilePath(),...args]);
+ final rejected=[
+  [selected,'texto de teste'],
+  ['--notes-list',selected],
+  ['--notes-export',selected],
+  ['--notes-read',selected,'ficticia','--markdown'],
+  ['--notes-create',selected,'nova',source.path],
+  ['--notes-update',selected,'ficticia',source.path],
+  ['--notes-delete',selected,'ficticia'],
+  ['--notes-import-preview',selected,backup.path],
+  ['--notes-import',selected,backup.path],
+ ];
+ for(final args in rejected) {
+  final result=run(args);
+  if(result.exitCode!=2 || result.stdout!='' ||
+      !(result.stderr as String).contains('simbólico') ||
+      !note.existsSync() || base64Encode(note.readAsBytesSync())!=original ||
+      File('${notes.path}/nova.md').existsSync()) {
+   throw StateError('Caminho ancestral simbólico aceito ou nota alterada: ${args.first}');
+  }
+ }
+ final allowed=run([notes.path,'texto de teste']);
+ if(allowed.exitCode!=0 ||
+     (jsonDecode(allowed.stdout as String) as List).single['arquivo']!='ficticia.md') {
+  throw StateError('Busca legada na pasta real deve continuar funcionando');
+ }
+ return rejected.length+1;
+}
+
+int testLegacyReadCli(Directory temp) {
+ final folder=Directory('${temp.path}/legacy-read')..createSync();
+ final note=File('${folder.path}/ficticia.MD');
+ ProcessResult search() => Process.runSync(Platform.resolvedExecutable,
+  [Platform.script.toFilePath(),folder.path,'engenharia']);
+ final valid=[0xef,0xbb,0xbf,...utf8.encode('# Engenharia ☕\r\nTexto')];
+ note.writeAsBytesSync(valid);
+ final ok=search();
+ if(ok.exitCode!=0 || (jsonDecode(ok.stdout as String) as List).single['titulo']!='Engenharia ☕' ||
+    base64Encode(note.readAsBytesSync())!=base64Encode(valid)) {
+  throw StateError('Busca legada deve preservar Unicode e aceitar extensão MD');
+ }
+ for(final invalid in [
+  utf8.encode('# Engenharia\nTexto\u0000inválido'),
+  [0xff, ...utf8.encode('engenharia')],
+  List<int>.filled(1000001, 65)
+ ]) {
+  note.writeAsBytesSync(invalid);
+  final bad=search();
+  if(bad.exitCode!=2 || bad.stdout!='' ||
+     base64Encode(note.readAsBytesSync())!=base64Encode(invalid)) {
+   throw StateError('Busca legada aceitou nota inválida ou alterou seus bytes');
+  }
+ }
+ return 4;
+}
+
 void main(List<String> args) {
  try {
   if(args.length==1 && args[0]=='--self-test') {
@@ -514,7 +584,7 @@ void main(List<String> args) {
     }
     cliChecks++;
     if(searchNotes(temp,'rust').length!=1 || searchNotes(temp,'ausente').isNotEmpty) throw StateError('Teste falhou');
-    cliChecks+=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testWholeNotebookCommandsCli(temp)+testRawReadCli(temp)+testMetadataOnlyCli(temp);
+    cliChecks+=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testWholeNotebookCommandsCli(temp)+testRawReadCli(temp)+testMetadataOnlyCli(temp)+testNotebookPathCli(temp)+testLegacyReadCli(temp);
    } finally {temp.deleteSync(recursive:true);}
    print('2 cenários originais + ' + runNotebookTests().toString() + ' cenários de notebook + $cliChecks de CLI OK'); return;
   }
