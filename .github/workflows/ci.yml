@@ -23,3 +23,10 @@ jobs:
         run: |
           dart analyze bin
           dart run bin/main.dart --self-test
+      - name: Verificar candidato local e medir busca sintética
+        env:
+          CI: 'true'
+        run: |
+          dart --disable-analytics
+          python3 tests/test_candidate.py
+          python3 scripts/benchmark_cli.py
