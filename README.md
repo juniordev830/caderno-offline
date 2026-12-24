@@ -33,6 +33,42 @@ dart run bin/main.dart --notes-read "$demo/restaurado" aula --markdown
 A restauração usa uma pasta nova; os arquivos de origem permanecem intactos.
 O backup é texto JSON e contém as notas: guarde-o em um local de confiança.
 
+## Candidato CLI local 0.1.0
+
+A receita cria um ZIP determinístico com os três arquivos Dart, o pubspec,
+[guia de uso](docs/USO_CANDIDATO.md) e manifesto SHA-256. Não inclui SDK,
+notas, backups, exemplos de dados ou credenciais. Execute com Dart 3.5.4
+instalado separadamente e Python 3 para construir/testar o pacote:
+
+```sh
+mkdir -p build
+python3 scripts/package_cli.py build/caderno-offline-0.1.0.zip
+python3 tests/test_candidate.py
+python3 scripts/benchmark_cli.py
+```
+
+O teste extrai dois ZIPs byte a byte iguais, confere os hashes, recusa
+sobrescrita e executa criação, consulta, exportação, prévia e restauração
+com dados sintéticos. Não há licença autoral declarada nem autorização de
+distribuição comercial. Em Unix, use `umask 077` antes de criar notas e backups
+em diretórios privados; Windows requer ACLs adequadas. Dados existentes
+não têm permissões automaticamente alteradas. O backup permanece em claro.
+O SDK Dart tem configuração própria de telemetria; para desativá-la use
+`dart --disable-analytics` antes de executar a CLI. Nenhuma nota é enviada
+pela aplicação.
+
+Medição local de referência (Linux x86-64, Dart 3.5.4, 24/12/2026):
+busca por termo com página de 20 metadados, incluindo inicialização Dart
+e leitura/validação das notas, 2 aquecimentos e 5 amostras seriais:
+
+| Notas | Mediana (ms) | Máximo (ms) |
+| ---: | ---: | ---: |
+| 100 | 519,92 | 586,71 |
+| 1.000 | 586,32 | 867,24 |
+| 5.000 | 850,77 | 915,87 |
+
+Não é teste de concorrência, uso de memória ou garantia de desempenho.
+
 ## Testes
 
 ```sh

@@ -1,0 +1,42 @@
+# Caderno Offline — candidato CLI 0.1.0
+
+Candidato local em código-fonte Dart 3.5.4, sem pacotes externos. Não contém
+SDK, notas, exemplos de dados, backups, credenciais ou executáveis. Ainda
+não existe licença autoral declarada: não é autorização de distribuição
+comercial. O Dart SDK é instalado separadamente pelo operador.
+
+Extraia em diretório novo. Confira o SHA-256 de cada entrada, por exemplo,
+no Linux: `sha256sum -c SHA256SUMS`. O manifesto verifica integridade,
+não autenticidade. Desative a telemetria do SDK com `dart --disable-analytics`. Execute `dart analyze bin` e
+`dart run bin/main.dart --self-test`.
+
+## Uso e privacidade
+
+Use uma pasta real (sem links simbólicos), privada e exclusiva para notas.
+Em Unix, antes de criar notas e backups, restrinja permissões:
+
+```sh
+umask 077
+demo=$(mktemp -d)
+mkdir "$demo/notas" "$demo/restaurado"
+printf '# Aula fictícia\nExemplo #estudo\n' > "$demo/entrada.md"
+dart run bin/main.dart --notes-create "$demo/notas" aula "$demo/entrada.md"
+dart run bin/main.dart --notes-search "$demo/notas" exemplo --metadata-only
+dart run bin/main.dart --notes-export "$demo/notas" > "$demo/backup.json"
+dart run bin/main.dart --notes-import-preview "$demo/restaurado" "$demo/backup.json"
+dart run bin/main.dart --notes-import "$demo/restaurado" "$demo/backup.json"
+dart run bin/main.dart --notes-read "$demo/restaurado" aula --markdown
+```
+
+No Windows, configure ACLs privadas para a conta do operador. A aplicação
+não criptografa notas/backup nem altera permissões de arquivos existentes.
+O backup JSON e metadados podem conter informações pessoais; não compartilhe
+sem revisar. Não redirecione saída para os originais ou backup existente.
+Use armazenamento protegido e retenção adequada. Execute apenas em árvore
+confiável sem editores concorrentes; uma falha do sistema durante a importação
+pode deixar restauração parcial. Retome com `--skip-identical` após prévia;
+essa opção recusa conflitos de conteúdo.
+
+Atualização: extraia nova versão em outra pasta; valide em caderno fictício.
+Conserve os originais, o backup verificado e a versão anterior para reversão.
+Nenhuma migração de formato é necessária para essa receita.
