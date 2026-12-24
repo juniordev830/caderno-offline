@@ -395,6 +395,34 @@ int testBackupUnicodeCli(Directory temp) {
  return checks+1;
 }
 
+int testMalformedBackupCli(Directory temp) {
+ final target=Directory('${temp.path}/backup-malformado')..createSync();
+ final note=File('${target.path}/anterior.md')..writeAsStringSync('# Nota original');
+ final backup=File('${temp.path}/malformado.json');
+ final original=base64Encode(note.readAsBytesSync());
+ var checks=0;
+ for(final malformed in [
+  '{"version":1,"notes":[{"id":"nova","content":"TEXTO_PRIVADO_FICTICIO"} INVALIDO]}',
+  '{"version":1,"notes":[{"id":"nova","content":"TEXTO_PRIVADO_FICTICIO"',
+ ]) {
+  backup.writeAsStringSync(malformed);
+  final backupBytes=base64Encode(backup.readAsBytesSync());
+  for(final command in ['--notes-import-preview','--notes-import']) {
+   final result=Process.runSync(Platform.resolvedExecutable,
+    [Platform.script.toFilePath(),command,target.path,backup.path]);
+   if(result.exitCode!=2 || result.stdout!='' ||
+       !(result.stderr as String).contains('Backup JSON inválido') ||
+       (result.stderr as String).contains('TEXTO_PRIVADO_FICTICIO') ||
+       target.listSync().length!=1 || base64Encode(note.readAsBytesSync())!=original ||
+       base64Encode(backup.readAsBytesSync())!=backupBytes) {
+    throw StateError('Diagnóstico indevido ou arquivos alterados ao rejeitar backup malformado');
+   }
+   checks++;
+  }
+ }
+ return checks;
+}
+
 int testWholeNotebookCommandsCli(Directory temp) {
  final target=Directory('${temp.path}/relatorios')..createSync();
  final source=File('${target.path}/nota.md')..writeAsStringSync('# Nota fictícia');
@@ -584,7 +612,7 @@ void main(List<String> args) {
     }
     cliChecks++;
     if(searchNotes(temp,'rust').length!=1 || searchNotes(temp,'ausente').isNotEmpty) throw StateError('Teste falhou');
-    cliChecks+=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testWholeNotebookCommandsCli(temp)+testRawReadCli(temp)+testMetadataOnlyCli(temp)+testNotebookPathCli(temp)+testLegacyReadCli(temp);
+    cliChecks+=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testMalformedBackupCli(temp)+testWholeNotebookCommandsCli(temp)+testRawReadCli(temp)+testMetadataOnlyCli(temp)+testNotebookPathCli(temp)+testLegacyReadCli(temp);
    } finally {temp.deleteSync(recursive:true);}
    print('2 cenários originais + ' + runNotebookTests().toString() + ' cenários de notebook + $cliChecks de CLI OK'); return;
   }

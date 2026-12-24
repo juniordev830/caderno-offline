@@ -18,6 +18,13 @@ Se algo não puder ser executado, registrar como pendente, sem afirmar sucesso. 
 
 Cobrir caminhos fora da pasta permitida, arquivos não Markdown, Unicode, notas vazias e serialização JSON segura.
 
+Para revisar privacidade, use um backup artificial com um identificador
+fictício no texto de uma nota e quebre a sintaxe propositalmente. A prévia
+e a importação devem retornar código 2, sem saída JSON nem o trecho de
+texto no diagnóstico. Compare os bytes do caderno e do backup antes e
+depois. O self-test inclui essa regressão para sintaxe inválida e JSON
+truncado, além do erro no uso direto da classe Notebook.
+
 ## Próxima evolução
 
 Manter notas pessoais fora do Git; para sincronização futura, definir limites de armazenamento e conflitos.
