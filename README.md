@@ -51,7 +51,7 @@ flowchart TD
         B("CLI, busca legada e filtros<br/>bin/main.dart")
         C("Validação de caminhos, notas e backup<br/>bin/notebook.dart")
         D("Notas Markdown locais")
-        E("Backup JSON versionado")
+        E("Backup JSON versionado<br/>erros sem trechos das notas")
         F("Saída JSON ou Markdown<br/>bin/main.dart")
         A -->|"chama comando"| B
         B -->|"consulta ou atualiza o caderno"| C
@@ -168,7 +168,9 @@ de entrada e proteção contra travessia de diretórios e links simbólicos.
 
 `--notes-import-preview` informa a quantidade de notas novas e em conflito,
 se o total cabe no caderno e se o backup pode ser importado sem sobrescrita.
-A prévia não devolve conteúdo nem altera arquivos. A importação real repete as
+A prévia não devolve conteúdo nem altera arquivos. Se o JSON estiver malformado,
+a prévia e a importação falham com código 2, sem imprimir trechos do backup
+no diagnóstico e sem gravar notas. A importação real repete as
 verificações. Veja a [especificação da prévia](docs/SPEC-PREVIA-IMPORTACAO.md).
 
 Se uma importação foi interrompida, acrescente `--skip-identical` depois do

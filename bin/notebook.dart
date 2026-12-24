@@ -415,7 +415,14 @@ class Notebook {
     String source, {required bool skipIdentical}
   ) {
     _checkFolder();
-    final data = jsonDecode(source.startsWith('\uFEFF') ? source.substring(1) : source);
+    final Object? data;
+    try {
+      data = jsonDecode(source.startsWith('\uFEFF') ? source.substring(1) : source);
+    } on FormatException {
+      // The decoder's exception contains a source excerpt; a backup may
+      // hold private notes. Never propagate the original exception.
+      throw const FormatException('Backup JSON inválido');
+    }
     if (data is! Map || data['version'] != 1 || data['notes'] is! List) {
       throw const FormatException('Backup JSON inválido');
     }

@@ -370,6 +370,26 @@ int runNotebookTests() {
     ensure(book.list().isEmpty, 'Estado alterado');
   }));
 
+  scenario('erro de sintaxe do backup não divulga texto da nota', () => withBook((book, folder) {
+    book.create('anterior', '# Nota original');
+    const malformed = '{"version":1,"notes":[{"id":"nova","content":"TEXTO_PRIVADO_FICTICIO"} INVALIDO]}';
+    final original = base64Encode(File('${folder.path}/anterior.md').readAsBytesSync());
+    for (final operation in [book.previewImportJson, book.importJson]) {
+      var rejected = false;
+      try {
+        operation(malformed);
+      } on FormatException catch (error) {
+        rejected = true;
+        ensure(error.source == null && error.toString().contains('Backup JSON inválido') &&
+            !error.toString().contains('TEXTO_PRIVADO_FICTICIO'), 'Diagnóstico divulgou conteúdo');
+      }
+      ensure(rejected, 'Backup malformado foi aceito');
+      ensure(folder.listSync().length == 1 &&
+          base64Encode(File('${folder.path}/anterior.md').readAsBytesSync()) == original,
+          'Operação alterou o caderno');
+    }
+  }));
+
   scenario('backup com ID duplicado é rejeitado', () => withBook((book, folder) {
     final backup = jsonEncode({'version': 1, 'notes': [
       {'id': 'a', 'content': 'um'}, {'id': 'a', 'content': 'dois'}
