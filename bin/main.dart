@@ -594,6 +594,38 @@ int testLegacyReadCli(Directory temp) {
  return 4;
 }
 
+int testExplicitSourceFilesCli(Directory temp) {
+ final notebook=Directory('${temp.path}/fontes-explicitas')..createSync();
+ final original=File('${temp.path}/fonte-privada-ficticia.md')..writeAsStringSync('# Exemplo');
+ final backup=File('${temp.path}/backup-privado-ficticio.json')..writeAsStringSync(
+   jsonEncode({'version':1,'notes':[{'id':'nova','content':'Nota fictícia'}]}));
+ final markdownLink=Link('${temp.path}/link-md')..createSync(original.path);
+ final backupLink=Link('${temp.path}/link-json')..createSync(backup.path);
+ final missing='${temp.path}/MARCADOR_PRIVADO_FICTICIO';
+ var checks=0;
+ for(final args in [
+   ['--notes-create',notebook.path,'nova',markdownLink.path],
+   ['--notes-import-preview',notebook.path,backupLink.path],
+   ['--notes-import',notebook.path,backupLink.path],
+   ['--notes-create',notebook.path,'nova',missing],
+   ['--notes-import-preview',notebook.path,missing],
+ ]) {
+   final result=Process.runSync(Platform.resolvedExecutable,
+     [Platform.script.toFilePath(),...args]);
+   if(result.exitCode!=2 || result.stdout!='' ||
+       (result.stderr as String).contains(temp.path) ||
+       notebook.listSync().isNotEmpty) {
+     throw StateError('Fonte não regular aceita, diagnóstico privado ou mutação: ${args.first}');
+   }
+   checks++;
+ }
+ if (original.readAsStringSync()!='# Exemplo' ||
+     jsonDecode(backup.readAsStringSync())['notes'][0]['content']!='Nota fictícia') {
+   throw StateError('Fonte original modificada');
+ }
+ return checks;
+}
+
 void main(List<String> args) {
  try {
   if(args.length==1 && args[0]=='--self-test') {
@@ -612,7 +644,7 @@ void main(List<String> args) {
     }
     cliChecks++;
     if(searchNotes(temp,'rust').length!=1 || searchNotes(temp,'ausente').isNotEmpty) throw StateError('Teste falhou');
-    cliChecks+=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testMalformedBackupCli(temp)+testWholeNotebookCommandsCli(temp)+testRawReadCli(temp)+testMetadataOnlyCli(temp)+testNotebookPathCli(temp)+testLegacyReadCli(temp);
+    cliChecks+=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testMalformedBackupCli(temp)+testWholeNotebookCommandsCli(temp)+testRawReadCli(temp)+testMetadataOnlyCli(temp)+testNotebookPathCli(temp)+testLegacyReadCli(temp)+testExplicitSourceFilesCli(temp);
    } finally {temp.deleteSync(recursive:true);}
    print('2 cenários originais + ' + runNotebookTests().toString() + ' cenários de notebook + $cliChecks de CLI OK'); return;
   }
@@ -707,7 +739,7 @@ void main(List<String> args) {
      if(args.length!=3 && !skipIdentical) {
       throw const FormatException('Informe o backup JSON e, se desejar, --skip-identical');
      }
-     final source=File(args[2]).readAsStringSync();
+     final source=Notebook.readBackupSource(File(args[2]));
      if(args[0]=='--notes-import-preview') {
       print(json.convert(book.previewImportJson(source,skipIdentical:skipIdentical)));
      } else {
