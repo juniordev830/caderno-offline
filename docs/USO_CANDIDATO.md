@@ -13,6 +13,9 @@ não autenticidade. Desative a telemetria do SDK com `dart --disable-analytics`.
 ## Uso e privacidade
 
 Use uma pasta real (sem links simbólicos), privada e exclusiva para notas.
+Forneça fontes Markdown e JSON regulares, sem link simbólico final ou
+FIFO; diagnósticos de abertura das fontes não mostram caminhos privados.
+Use diretórios confiáveis e backups que caibam na memória local.
 Em Unix, antes de criar notas e backups, restrinja permissões:
 
 ```sh

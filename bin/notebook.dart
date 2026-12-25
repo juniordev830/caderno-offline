@@ -126,8 +126,33 @@ class Notebook {
   }
 
   /// Read a Markdown input for storage, not for display.
-  static String readMarkdownSource(File file) =>
-      _readMarkdown(file, preserveBom: true);
+  static String readMarkdownSource(File file) {
+    _checkSource(file);
+    try {
+      return _readMarkdown(file, preserveBom: true);
+    } on FileSystemException {
+      throw const FileSystemException('Não foi possível ler o Markdown');
+    }
+  }
+
+  /// The backup is a separate explicit source, not a notebook entry.
+  static String readBackupSource(File file) {
+    _checkSource(file);
+    try {
+      return file.readAsStringSync();
+    } on FileSystemException {
+      throw const FileSystemException('Não foi possível ler o backup');
+    } on FormatException {
+      throw const FormatException('Backup JSON inválido');
+    }
+  }
+
+  static void _checkSource(File file) {
+    if (FileSystemEntity.typeSync(file.path, followLinks: false) !=
+        FileSystemEntityType.file) {
+      throw const FormatException('Fonte deve ser arquivo regular sem link simbólico');
+    }
+  }
 
   static String _readMarkdown(File file, {required bool preserveBom}) {
     final reader = file.openSync();

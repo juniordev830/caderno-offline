@@ -74,6 +74,24 @@ class CandidateTests(unittest.TestCase):
                 [DART, 'compile', 'exe', 'bin/main.dart', '-o', str(binary)],
                 cwd=app, capture_output=True, timeout=120)
             self.assertEqual(compilation.returncode, 0, compilation.stderr)
+            # Explicit source files must be regular and must not reveal paths.
+            if os.name == 'posix':
+                pipe = root / 'synthetic-private-pipe'
+                os.mkfifo(pipe)
+                for command in (
+                    ['--notes-create', str(restored), 'novel', str(pipe)],
+                    ['--notes-update', str(restored), 'aula', str(pipe)],
+                    ['--notes-import-preview', str(restored), str(pipe)],
+                    ['--notes-import', str(restored), str(pipe)],
+                ):
+                    rejected = subprocess.run(
+                        [str(binary), *command], capture_output=True, timeout=3)
+                    self.assertEqual(rejected.returncode, 2, rejected.stderr)
+                    self.assertEqual(rejected.stdout, b'')
+                    self.assertNotIn(str(root).encode(), rejected.stderr)
+                    self.assertEqual((restored / 'aula.md').read_bytes(), original)
+                    self.assertEqual({p.name for p in restored.iterdir()}, {'aula.md'})
+
             concurrent = root / 'concurrent'
             concurrent.mkdir()
             processes = []

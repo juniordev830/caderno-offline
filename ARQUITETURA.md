@@ -28,6 +28,10 @@ A busca legada também aceita arquivos com extensão Markdown em maiúsculas.
 O backup JSON versionado conserva conteúdo e IDs, inclusive BOM e quebras de
 linha. O importador valida o conjunto antes de gravar e, por padrão, não
 substitui notas existentes. A opção explícita de retomada pula notas idênticas.
+As fontes externas explícitas Markdown/JSON são verificadas como arquivos
+regulares antes da abertura, recusando links finais e arquivos especiais.
+Falhas de abertura têm diagnóstico sem caminho; backups são lidos em
+memória e as verificações não isolam pais hostis.
 Erros de sintaxe JSON são convertidos em um diagnóstico sem a fonte da
 exceção, antes de qualquer gravação, tanto na prévia quanto na importação.
 
