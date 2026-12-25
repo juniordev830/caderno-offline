@@ -67,6 +67,57 @@ class CandidateTests(unittest.TestCase):
             self.assertEqual(source.read_bytes(), original)
             self.assertEqual((notes / 'aula.md').read_bytes(), original)
 
+            # Build the extracted source and launch independent processes;
+            # a single winner may create an ID, never overwrite another.
+            binary = root / ('caderno.exe' if os.name == 'nt' else 'caderno')
+            compilation = subprocess.run(
+                [DART, 'compile', 'exe', 'bin/main.dart', '-o', str(binary)],
+                cwd=app, capture_output=True, timeout=120)
+            self.assertEqual(compilation.returncode, 0, compilation.stderr)
+            concurrent = root / 'concurrent'
+            concurrent.mkdir()
+            processes = []
+            inputs = []
+            try:
+                for i in range(20):
+                    path = root / f'source-{i}.md'
+                    payload = f'# Origem {i}\n'.encode() + b'x' * 990000
+                    path.write_bytes(payload)
+                    inputs.append(payload)
+                    processes.append(subprocess.Popen(
+                        [str(binary), '--notes-create', str(concurrent), 'same', str(path)],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE))
+                results = [(proc.communicate(timeout=30)[1], proc.returncode)
+                           for proc in processes]
+            finally:
+                for proc in processes:
+                    if proc.poll() is None:
+                        proc.kill()
+                        proc.wait()
+            winners = [i for i, (_, status) in enumerate(results) if status == 0]
+            self.assertEqual(len(winners), 1, results)
+            self.assertTrue(all(status in (0, 2) for _, status in results), results)
+            self.assertEqual((concurrent / 'same.md').read_bytes(), inputs[winners[0]])
+            self.assertEqual({p.name for p in concurrent.iterdir()}, {'same.md'})
+
+            # Existing marker means another writer (or an interrupted writer).
+            # It must not be removed by a failed competitor, even when empty.
+            marker = concurrent / '.caderno-offline.lock'
+            marker.touch(exist_ok=False)
+            failure = subprocess.run(
+                [str(binary), '--notes-update', str(concurrent), 'same', str(source)],
+                capture_output=True, timeout=30)
+            self.assertEqual(failure.returncode, 2)
+            self.assertTrue(marker.exists())
+            self.assertEqual((concurrent / 'same.md').read_bytes(), inputs[winners[0]])
+            marker.unlink()
+            success = subprocess.run(
+                [str(binary), '--notes-update', str(concurrent), 'same', str(source)],
+                capture_output=True, timeout=30)
+            self.assertEqual(success.returncode, 0, success.stderr)
+            self.assertEqual((concurrent / 'same.md').read_bytes(), original)
+            self.assertEqual({p.name for p in concurrent.iterdir()}, {'same.md'})
+
 
 if __name__ == '__main__':
     unittest.main()

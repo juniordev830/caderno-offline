@@ -33,7 +33,14 @@ não criptografa notas/backup nem altera permissões de arquivos existentes.
 O backup JSON e metadados podem conter informações pessoais; não compartilhe
 sem revisar. Não redirecione saída para os originais ou backup existente.
 Use armazenamento protegido e retenção adequada. Execute apenas em árvore
-confiável sem editores concorrentes; uma falha do sistema durante a importação
+confiável sem editores externos concorrentes. A CLI reserva o marcador
+vazio `.caderno-offline.lock` durante cada mutação; outra gravação falha com
+código 2 e pode ser repetida após a primeira terminar. Consultas e prévias
+não são fotografias transacionais. Em desligamento abrupto o marcador e
+diretórios `.caderno-write-*` podem sobrar: confirme que todas as gravações
+pararam, preserve uma cópia de notas e temporários, confira os dados e só
+remova o marcador vazio residual quando não houver escritor ativo. Não
+apague temporários sem conferir recuperação. Uma falha durante a importação
 pode deixar restauração parcial. Retome com `--skip-identical` após prévia;
 essa opção recusa conflitos de conteúdo.
 

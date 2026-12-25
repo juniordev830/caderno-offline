@@ -33,8 +33,15 @@ exceção, antes de qualquer gravação, tanto na prévia quanto na importação
 
 ## Integridade e limites
 
-A escrita temporária com renomeação protege a nota individual, mas não constitui
-transação de toda a importação nem coordena edições simultâneas. Pastas e
+Cada mutação reserva `.caderno-offline.lock` (arquivo vazio criado
+exclusivamente) antes de verificar conflitos e capacidade. Escritores desta
+versão falham sem alterar dados quando o marcador já existe; a operação dona
+do marcador o remove no final, inclusive ao recusar entradas inválidas. A
+gravação reserva um diretório temporário imprevisível dentro do caderno e
+renomeia o arquivo para o destino. Isso protege a nota individual, mas não
+constitui transação de toda a importação nem coordena editores externos,
+versões antigas ou leitores. Uma interrupção abrupta pode deixar marcador e
+temporários; siga a recuperação conservadora no README. Pastas e
 ancestrais simbólicos são recusados; isto não garante proteção contra trocas
 concorrentes no sistema de arquivos. A saída padrão pode conter dados privados;
 use projeções de metadados ou contagens quando apropriado. Não há autenticação,

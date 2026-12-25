@@ -223,21 +223,40 @@ class Notebook {
     }
   }
 
-  void _writeAtomic(File destination, String content) {
-    _validateContent(content);
-    final temp = File(
-      destination.path + '.tmp-' + DateTime.now().microsecondsSinceEpoch.toString(),
-    );
+  /// Reserve the notebook before checking mutable state. Exclusive file
+  /// creation is a single filesystem operation: competing CLI writers fail
+  /// without modifying notes, rather than both observing the same old state.
+  T _withWriteLock<T>(T Function() action) {
+    _checkFolder();
+    final marker = File(folder.path + Platform.pathSeparator + '.caderno-offline.lock');
     try {
-      temp.writeAsStringSync(content, encoding: utf8, flush: true);
-      temp.renameSync(destination.path);
+      marker.createSync(exclusive: true);
+    } on FileSystemException {
+      // Do not open, truncate or delete an existing lock, including links.
+      throw const FileSystemException('Caderno ocupado ou bloqueio indisponível; tente novamente');
+    }
+    try {
+      return action();
     } finally {
-      if (temp.existsSync()) temp.deleteSync();
+      marker.deleteSync();
     }
   }
 
-  NoteRecord create(String id, String content) {
-    _checkFolder();
+  void _writeAtomic(File destination, String content) {
+    _validateContent(content);
+    // Reserve an unpredictable directory on the same filesystem. A plain
+    // timestamp filename could collide, or open an already-existing link.
+    final staging = folder.createTempSync('.caderno-write-');
+    try {
+      final temp = File(staging.path + Platform.pathSeparator + 'nota.md');
+      temp.writeAsStringSync(content, encoding: utf8, flush: true);
+      temp.renameSync(destination.path);
+    } finally {
+      staging.deleteSync(recursive: true);
+    }
+  }
+
+  NoteRecord create(String id, String content) => _withWriteLock(() {
     final file = _file(id);
     if (_existsRegular(file)) throw const FormatException('Nota já existe');
     if (_noteFiles().length >= maxNotes) {
@@ -245,26 +264,24 @@ class Notebook {
     }
     _writeAtomic(file, content);
     return read(id);
-  }
+  });
 
-  NoteRecord update(String id, String content) {
-    _checkFolder();
+  NoteRecord update(String id, String content) => _withWriteLock(() {
     final file = _file(id);
     if (!_existsRegular(file)) {
       throw const FileSystemException('Nota não encontrada');
     }
     _writeAtomic(file, content);
     return read(id);
-  }
+  });
 
-  void delete(String id) {
-    _checkFolder();
+  void delete(String id) => _withWriteLock(() {
     final file = _file(id);
     if (!_existsRegular(file)) {
       throw const FileSystemException('Nota não encontrada');
     }
     file.deleteSync();
-  }
+  });
 
   List<NoteRecord> search(
     String query, {String? tag, int offset = 0, int limit = 100}
@@ -477,7 +494,7 @@ class Notebook {
 
   int importJson(
     String source, {bool overwrite = false, bool skipIdentical = false}
-  ) {
+  ) => _withWriteLock(() {
     if (overwrite && skipIdentical) {
       throw const FormatException('Não combine sobrescrita com notas idênticas ignoradas');
     }
@@ -493,5 +510,5 @@ class Notebook {
       _writeAtomic(_file(entry.key), entry.value);
     }
     return incoming.length;
-  }
+  });
 }

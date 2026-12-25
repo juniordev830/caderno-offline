@@ -526,5 +526,45 @@ int runNotebookTests() {
         'A pasta ancestral simbólica não deve permitir gravação fora do caminho escolhido');
   }));
 
+  scenario('bloqueio de gravação respeita outra execução e libera ao finalizar', () => withBook((book, folder) {
+    final marker = File(folder.path + '/.caderno-offline.lock');
+    final existing = File(folder.path + '/existente.md');
+    book.create('existente', '# Original fictício');
+    final original = existing.readAsBytesSync();
+    final backup = jsonEncode({'version': 1, 'notes': [
+      {'id': 'nova', 'content': '# Nova nota'}
+    ]});
+    marker.createSync(exclusive: true);
+    fails(() => book.create('nova', '# Outra'));
+    fails(() => book.update('existente', '# Outra'));
+    fails(() => book.delete('existente'));
+    fails(() => book.importJson(backup));
+    ensure(marker.existsSync() && marker.lengthSync() == 0,
+        'O bloqueio alheio deve permanecer intacto');
+    ensure(base64Encode(original) == base64Encode(existing.readAsBytesSync()),
+        'Gravações recusadas alteraram nota existente');
+    ensure(!File(folder.path + '/nova.md').existsSync(), 'Nota concorrente foi criada');
+    ensure(book.previewImportJson(backup)['can_import'] == true,
+        'A prévia continua sendo somente leitura');
+    marker.deleteSync();
+    fails(() => book.update('naoexiste', '# Não existe'));
+    ensure(!marker.existsSync(), 'A falha deve liberar o bloqueio próprio');
+    fails(() => book.importJson('{invalid'));
+    ensure(!marker.existsSync(), 'Backup inválido deixou bloqueio');
+    ensure(book.importJson(backup) == 1, 'Importação após liberar o bloqueio falhou');
+    ensure(!marker.existsSync(), 'A importação deve liberar o bloqueio');
+    ensure(folder.listSync().every((entry) => !entry.path.contains('.caderno-write-')),
+        'Diretório temporário não foi removido');
+  }));
+
+  scenario('bloqueio simbólico nunca toca o destino', () => withBook((book, folder) {
+    final file = File(folder.path + '/fixture.txt')..writeAsStringSync('original');
+    final marker = Link(folder.path + '/.caderno-offline.lock')..createSync(file.path);
+    fails(() => book.create('nova', '# Outra'));
+    ensure(marker.existsSync() && file.readAsStringSync() == 'original',
+        'Bloqueio simbólico deve ser preservado sem abrir o destino');
+    ensure(!File(folder.path + '/nova.md').existsSync(), 'Gravação indevida');
+  }));
+
   return passed;
 }

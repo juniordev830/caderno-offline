@@ -49,7 +49,9 @@ python3 scripts/benchmark_cli.py
 
 O teste extrai dois ZIPs byte a byte iguais, confere os hashes, recusa
 sobrescrita e executa criação, consulta, exportação, prévia e restauração
-com dados sintéticos. Não há licença autoral declarada nem autorização de
+com dados sintéticos. Também compila o código extraído e executa 20 processos
+independentes tentando criar o mesmo ID: apenas um pode ter sucesso; a nota
+gravada deve corresponder exatamente à entrada vencedora. Não há licença autoral declarada nem autorização de
 distribuição comercial. Em Unix, use `umask 077` antes de criar notas e backups
 em diretórios privados; Windows requer ACLs adequadas. Dados existentes
 não têm permissões automaticamente alteradas. O backup permanece em claro.
@@ -86,18 +88,21 @@ flowchart TD
         A("Pessoa no terminal")
         B("CLI, busca legada e filtros<br/>bin/main.dart")
         C("Validação de caminhos, notas e backup<br/>bin/notebook.dart")
+        G("Bloqueio exclusivo de gravação<br/>.caderno-offline.lock")
         D("Notas Markdown locais")
         E("Backup JSON versionado<br/>erros sem trechos das notas")
         F("Saída JSON ou Markdown<br/>bin/main.dart")
         A -->|"chama comando"| B
         B -->|"consulta ou atualiza o caderno"| C
-        C -->|"lê e grava"| D
+        C -->|"lê"| D
+        C -->|"reserva antes de alterar"| G
+        G -->|"grava ou exclui; libera ao fim"| D
         C -->|"exporta, valida ou restaura"| E
         B -->|"formata resultados"| F
     end
     classDef entrada fill:#f1f3ff,stroke:#8b80ad,color:#222440;
     classDef resultado fill:#e6f4ea,stroke:#82a993,color:#20362b;
-    class A,B,C entrada;
+    class A,B,C,G entrada;
     class D,E,F resultado;
     style MAPA fill:#e4e8fb,stroke:#9b8cba,color:#232642;
     linkStyle default stroke:#51466e,stroke-width:2px;
@@ -183,7 +188,12 @@ A pasta do caderno e todos os seus diretórios ancestrais devem ser caminhos
 reais, sem links simbólicos. Isso vale também para o comando de busca legado
 (`PASTA TERMO`). Selecione a pasta real em vez de um atalho. Essa
 checagem não garante proteção contra alterações concorrentes do sistema de arquivos.
-A gravação usa arquivo temporário e renomeação atômica. Os comandos de
+Criação, edição, exclusão e importação reservam um marcador vazio
+`.caderno-offline.lock` por criação exclusiva antes de verificar conflitos
+ou capacidade. Outra gravação pela CLI no mesmo caderno falha com código 2
+sem alterar notas nem remover o marcador; aguarde e tente novamente.
+A gravação usa um diretório temporário reservado no mesmo sistema de
+arquivos e renomeação atômica. Os comandos de
 criação e edição preservam o BOM UTF-8 e as quebras de linha da fonte. O
 limite de 1 MB é aplicado ao arquivo original, incluindo o BOM.
 A API também rejeita Unicode inválido antes de criar ou atualizar notas,
@@ -195,10 +205,21 @@ notas existentes por padrão. Para conferir a capacidade, criação e importaç�
 ou criptografia. Até 1 MB por nota e 10 mil notas por caderno; a busca
 considera apenas a pasta imediata e ignora maiúsculas, acentos do português e espaços nas pontas do termo.
 A importação não oferece transação entre múltiplos arquivos
-em caso de falha do sistema operacional.
+em caso de falha do sistema operacional. O marcador coordena apenas
+instâncias desta versão da CLI/API; editores externos, versões anteriores
+e trocas maliciosas de caminhos não são coordenados. Consultas e prévias
+continuam sem bloqueio de leitura: não representam uma fotografia transacional.
+
+Após desligamento abrupto, o marcador e um diretório `.caderno-write-*`
+podem permanecer. **Nunca** remova o marcador enquanto houver qualquer
+instância gravando. Se tiver certeza de que todas pararam, preserve uma
+cópia do caderno (inclusive dos temporários), verifique as notas e só então
+remova o marcador residual vazio para retomar a operação. Não apague
+temporários sem conferir se contêm dados recuperáveis.
 
 Os testes incluem busca, CRUD, Unicode, tags, paginação, backup, validação
-de entrada e proteção contra travessia de diretórios e links simbólicos.
+de entrada, proteção contra travessia de diretórios e links simbólicos,
+bloqueio ocupado, preservação de dados e retomada após liberação.
 
 ## Prévia de importação
 

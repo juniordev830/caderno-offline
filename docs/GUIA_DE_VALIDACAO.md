@@ -25,6 +25,18 @@ texto no diagnóstico. Compare os bytes do caderno e do backup antes e
 depois. O self-test inclui essa regressão para sintaxe inválida e JSON
 truncado, além do erro no uso direto da classe Notebook.
 
+Para concorrência e integridade, execute `python3 tests/test_candidate.py`.
+O teste compila o código extraído do ZIP e tenta criar um ID único com 20
+processos independentes; somente a entrada do vencedor deve persistir
+com código 0. Os demais devem retornar código 2, sem resíduos de bloqueio
+ou temporários depois da execução. Testa também a recusa de alteração
+enquanto o marcador existe e a retomada depois da liberação. O self-test
+inclui operações recusadas, limpeza após entrada inválida e marcador
+simbólico sem alteração do alvo. Use somente dados fictícios.
+O marcador não protege de editores externos, versões antigas ou ataques
+concorrentes ao sistema de arquivos; interrupções abruptas exigem conferência
+e recuperação manual conforme README.
+
 ## Próxima evolução
 
 Manter notas pessoais fora do Git; para sincronização futura, definir limites de armazenamento e conflitos.
