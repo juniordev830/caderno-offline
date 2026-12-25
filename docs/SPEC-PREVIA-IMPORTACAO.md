@@ -12,7 +12,9 @@ caderno e se conflita com notas existentes.
   erro, inclusive na importação real; o diagnóstico não inclui a fonte
   da exceção do decodificador.
 - A prévia não grava nada nem mostra IDs ou texto de notas. Não é uma
-  reserva: a importação efetiva repete a validação no estado atual.
+  reserva: a importação efetiva obtém o marcador exclusivo de gravação
+  e repete a validação no estado atual. Se outra instância estiver
+  gravando, a importação falha sem escrever; a prévia não bloqueia leitores.
 - O fluxo existente de importação mantém sua política de não substituir
   notas por padrão. A opção de biblioteca para substituição explícita
   também mantém a semântica anterior.
