@@ -196,7 +196,7 @@ A saída ainda inclui IDs, títulos, etiquetas e datas; confira esses campos
 antes de compartilhar. O comando mantém a ordenação e a paginação, lê as
 notas para obter títulos e etiquetas e não altera seus arquivos.
 Como último argumento, `--metadata-only` também funciona em `--notes-search`
-e `--notes-tag`, preservando filtros e paginação. A busca ainda lê o corpo
+e `--notes-tag`, além de `--notes-backlinks`, preservando filtros e paginação. A busca ainda lê o corpo
 local para encontrar correspondências, mas não o inclui na saída.
 
 Os IDs aceitam apenas letras, números, hífen e underscore. Caminhos com `../`,
@@ -286,6 +286,9 @@ Sem opções o comando devolve todas as fontes. Para paginar por ID, use
 O deslocamento conta apenas notas que apontam para o alvo, uma vez por nota.
 Ao usar uma opção de paginação, o limite padrão é 100 (máximo de 1000).
 A busca ainda verifica se todas as notas são legíveis, mesmo após completar a página.
+Para omitir o corpo das notas de origem, acrescente `--metadata-only` ao final,
+por exemplo `--notes-backlinks examples/notas ID --limit 20 --metadata-only`.
+IDs, títulos, etiquetas e datas continuam presentes; revise-os antes de compartilhar.
 
 Execute `dart run bin/main.dart --self-test` para validar também os cenários de backlinks.
 

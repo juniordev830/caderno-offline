@@ -159,18 +159,27 @@ int testBacklinksCli(Directory temp) {
      read(['--offset','9223372036854775807']).isNotEmpty) {
   throw StateError('A página deve contar apenas notas que contêm backlinks, sem duplicar');
  }
- for(final invalid in [['--limit','0'],['--offset','-1'],['--limit','1','--limit','2']]) {
+ final metadata=all.map((note)=>Map<String,dynamic>.from(note)..remove('content')).toList();
+ if(jsonEncode(read(['--metadata-only']))!=jsonEncode(metadata) ||
+     jsonEncode(read(['--offset','1','--limit','1','--metadata-only']).single)!=jsonEncode(metadata[1]) ||
+     read(['--offset','9223372036854775807','--metadata-only']).isNotEmpty) {
+  throw StateError('Backlinks metadata-only deve omitir o corpo e preservar a página');
+ }
+ for(final invalid in [['--limit','0'],['--offset','-1'],['--limit','1','--limit','2'],
+   ['--metadata-only','--metadata-only'], ['--metadata-only','--limit','1']]) {
   final result=execute(invalid);
   if(result.exitCode!=2 || result.stdout!='') {
    throw StateError('Backlinks deve rejeitar páginas inválidas');
   }
  }
  File('${notes.path}/z.md').writeAsBytesSync([0xC3,0x28]);
- final invalidMarkdown=execute(['--limit','1']);
- if(invalidMarkdown.exitCode!=2 || invalidMarkdown.stdout!='') {
-  throw StateError('Uma página ainda deve sinalizar notas ilegíveis');
+ for(final flags in [['--limit','1'],['--limit','1','--metadata-only']]) {
+  final invalidMarkdown=execute(flags);
+  if(invalidMarkdown.exitCode!=2 || invalidMarkdown.stdout!='') {
+   throw StateError('Uma página ainda deve sinalizar notas ilegíveis');
+  }
  }
- return 8;
+ return 14;
 }
 
 int testOutgoingLinksCli(Directory temp) {
@@ -709,14 +718,20 @@ void main(List<String> args) {
      return;
     case '--notes-backlinks':
      if(args.length<3) throw FormatException('Informe o ID da nota alvo');
+     final metadataOnly=args.length>3 && args.last=='--metadata-only';
+     final flags=args.sublist(3,args.length-(metadataOnly ? 1 : 0));
      final List<NoteRecord> sources;
-     if(args.length==3) {
+     if(flags.isEmpty) {
       sources=book.backlinks(args[2]);
      } else {
-      final (offset, limit, _)=parseSearchPage(args.sublist(3));
+      final (offset, limit, _)=parseSearchPage(flags);
       sources=book.backlinks(args[2],offset:offset,limit:limit);
      }
-     print(json.convert(sources.map((n)=>n.toJson()).toList()));
+     print(json.convert(sources.map((n) {
+      final record=n.toJson();
+      if(metadataOnly) record.remove('content');
+      return record;
+     }).toList()));
      return;
     case '--notes-read':
      final markdown=args.length==4 && args[3]=='--markdown';

@@ -37,6 +37,10 @@ O marcador não protege de editores externos, versões antigas ou ataques
 concorrentes ao sistema de arquivos; interrupções abruptas exigem conferência
 e recuperação manual conforme README.
 
+Valide a opção final `--metadata-only` em backlinks: mesmos resultados e
+paginação, sem corpo das notas; flags repetidas ou fora de posição e notas
+ilegíveis continuam rejeitadas, sem saída parcial.
+
 ## Próxima evolução
 
 Manter notas pessoais fora do Git; para sincronização futura, definir limites de armazenamento e conflitos.

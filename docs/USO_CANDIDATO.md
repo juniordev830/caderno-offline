@@ -41,6 +41,9 @@ sem repetir. Exemplo: `dart run bin/main.dart --notes-export-selected "$demo/not
 O formato JSON permanece compatível com prévia e importação, a seleção não
 abre outras notas nem segue links internos automaticamente e não modifica
 originais. Não há JSON parcial em caso de erro.
+Use `--notes-backlinks PASTA ID --metadata-only` para listar referências
+reversas sem o corpo das notas de origem (IDs, títulos, etiquetas e datas
+continuam presentes). A opção final também aceita paginação.
 O backup JSON e metadados podem conter informações pessoais; não compartilhe
 sem revisar. Não redirecione saída para os originais ou backup existente.
 Use armazenamento protegido e retenção adequada. Execute apenas em árvore
