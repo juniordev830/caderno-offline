@@ -58,6 +58,10 @@ class CandidateTests(unittest.TestCase):
             listing = json.loads(run('--notes-search', notes, 'conteudo', '--metadata-only'))
             self.assertEqual(listing[0]['id'], 'aula')
             self.assertNotIn('content', listing[0])
+            summary = json.loads(run('--notes-stats', notes, '--summary-only'))
+            self.assertEqual(summary, {'notes': 1, 'bytes': len(original),
+                                       'distinctTags': 1, 'notesWithTags': 1})
+            self.assertNotIn('estudo', json.dumps(summary))
             backup = root / 'backup.json'
             backup.write_bytes(run('--notes-export', notes))
             preview = json.loads(run('--notes-import-preview', restored, backup))

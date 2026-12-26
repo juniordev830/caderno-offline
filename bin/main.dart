@@ -455,6 +455,35 @@ int testWholeNotebookCommandsCli(Directory temp) {
  return checks;
 }
 
+int testStatsSummaryCli(Directory temp) {
+ final target=Directory('${temp.path}/stats-summary')..createSync();
+ final files=[
+  File('${target.path}/a.md')..writeAsStringSync('\uFEFF# Nota fictícia\n#tag_privada #tag_privada'),
+  File('${target.path}/b.md')..writeAsStringSync('#tag_privada #outra'),
+  File('${target.path}/c.md')..writeAsStringSync('Sem tags'),
+ ];
+ final originals=files.map((f)=>base64Encode(f.readAsBytesSync())).toList();
+ ProcessResult execute(List<String> options) => Process.runSync(
+  Platform.resolvedExecutable,
+  [Platform.script.toFilePath(),'--notes-stats',target.path,...options],
+ );
+ final summary=execute(['--summary-only']);
+ if(summary.exitCode!=0 || jsonEncode(jsonDecode(summary.stdout as String))!=
+     jsonEncode({'notes':3,'bytes':files.fold<int>(0,(n,f)=>n+f.lengthSync()),
+                 'distinctTags':2,'notesWithTags':2}) ||
+     summary.stdout.toString().contains('tag_privada')) {
+  throw StateError('Resumo deve retornar somente contagens: ${summary.stderr}');
+ }
+ for(final invalid in [['--summary-only','--summary-only'],['--summary-only','--limit','1']]) {
+  final result=execute(invalid);
+  if(result.exitCode!=2 || result.stdout!='') throw StateError('Resumo aceitou opção inválida');
+ }
+ if(jsonEncode(files.map((f)=>base64Encode(f.readAsBytesSync())).toList())!=jsonEncode(originals)) {
+  throw StateError('Resumo modificou a origem');
+ }
+ return 4;
+}
+
 int testRawReadCli(Directory temp) {
  final notes=Directory('${temp.path}/leitura-bruta')..createSync();
  final valid=File('${notes.path}/nota.md');
@@ -653,7 +682,7 @@ void main(List<String> args) {
     }
     cliChecks++;
     if(searchNotes(temp,'rust').length!=1 || searchNotes(temp,'ausente').isNotEmpty) throw StateError('Teste falhou');
-    cliChecks+=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testMalformedBackupCli(temp)+testWholeNotebookCommandsCli(temp)+testRawReadCli(temp)+testMetadataOnlyCli(temp)+testNotebookPathCli(temp)+testLegacyReadCli(temp)+testExplicitSourceFilesCli(temp);
+    cliChecks+=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testMalformedBackupCli(temp)+testWholeNotebookCommandsCli(temp)+testStatsSummaryCli(temp)+testRawReadCli(temp)+testMetadataOnlyCli(temp)+testNotebookPathCli(temp)+testLegacyReadCli(temp)+testExplicitSourceFilesCli(temp);
    } finally {temp.deleteSync(recursive:true);}
    print('2 cenários originais + ' + runNotebookTests().toString() + ' cenários de notebook + $cliChecks de CLI OK'); return;
   }
@@ -679,8 +708,9 @@ void main(List<String> args) {
      }).toList()));
      return;
     case '--notes-stats':
-     if(args.length!=2) throw const FormatException('Informe apenas a pasta; este comando abrange o caderno inteiro');
-     print(json.convert(book.stats()));
+     final summaryOnly=args.length==3 && args[2]=='--summary-only';
+     if(args.length!=2 && !summaryOnly) throw const FormatException('Informe apenas a pasta e, opcionalmente, --summary-only; este comando abrange o caderno inteiro');
+     print(json.convert(book.stats(summaryOnly:summaryOnly)));
      return;
     case '--notes-export':
      if(args.length!=2) throw const FormatException('Informe apenas a pasta; este comando abrange o caderno inteiro');

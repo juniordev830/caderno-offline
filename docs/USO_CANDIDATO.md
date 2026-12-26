@@ -44,6 +44,9 @@ originais. Não há JSON parcial em caso de erro.
 Use `--notes-backlinks PASTA ID --metadata-only` para listar referências
 reversas sem o corpo das notas de origem (IDs, títulos, etiquetas e datas
 continuam presentes). A opção final também aceita paginação.
+Use `--notes-stats PASTA --summary-only` para devolver apenas contagens
+de notas, bytes, tags distintas e notas com tags, sem seus rótulos.
+A consulta ainda lê todas as notas; contagens podem revelar atividade.
 O backup JSON e metadados podem conter informações pessoais; não compartilhe
 sem revisar. Não redirecione saída para os originais ou backup existente.
 Use armazenamento protegido e retenção adequada. Execute apenas em árvore
