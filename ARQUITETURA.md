@@ -26,7 +26,11 @@ o ID contém 1–80 caracteres ASCII (letras/dígitos, hífen e underscore,
 iniciando com letra ou dígito). O caderno permite até 10.000 notas.
 A busca legada também aceita arquivos com extensão Markdown em maiúsculas.
 O backup JSON versionado conserva conteúdo e IDs, inclusive BOM e quebras de
-linha. O importador valida o conjunto antes de gravar e, por padrão, não
+linha. A exportação integral ou por seleção explícita de IDs compartilha o
+mesmo serializador, ordenação e teto de 16 MB. A seleção valida o inventário
+de nomes e só abre o conteúdo das notas solicitadas; não expande referências
+internas nem cria uma fotografia transacional. O importador valida o conjunto
+antes de gravar e, por padrão, não
 substitui notas existentes. A opção explícita de retomada pula notas idênticas.
 As fontes externas explícitas Markdown/JSON são verificadas como arquivos
 regulares antes da abertura, recusando links finais e arquivos especiais.

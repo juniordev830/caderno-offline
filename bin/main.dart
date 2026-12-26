@@ -677,6 +677,10 @@ void main(List<String> args) {
      if(args.length!=2) throw const FormatException('Informe apenas a pasta; este comando abrange o caderno inteiro');
      print(book.exportJson());
      return;
+    case '--notes-export-selected':
+     if(args.length<3) throw const FormatException('Informe os IDs das notas selecionadas');
+     print(book.exportJson(selectedIds:args.sublist(2)));
+     return;
     case '--notes-search':
     case '--notes-tag':
      if(args.length<3) throw FormatException('Informe o termo de busca ou a tag');

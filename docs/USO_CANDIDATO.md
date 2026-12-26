@@ -34,8 +34,13 @@ dart run bin/main.dart --notes-read "$demo/restaurado" aula --markdown
 No Windows, configure ACLs privadas para a conta do operador. A aplicação
 não criptografa notas/backup nem altera permissões de arquivos existentes.
 A prévia, importação e exportação limitam o JSON inteiro a 16 MB,
-incluindo escapes e quebra de linha da CLI. Cadernos maiores precisam ser
-divididos em pastas menores para exportação; não há JSON parcial.
+incluindo escapes e quebra de linha da CLI. Para exportar apenas uma seleção
+ou recuperar notas válidas de um caderno com outras ilegíveis, use
+`--notes-export-selected PASTA ID [ID ...]`, fornecendo IDs existentes exatos,
+sem repetir. Exemplo: `dart run bin/main.dart --notes-export-selected "$demo/notas" aula`.
+O formato JSON permanece compatível com prévia e importação, a seleção não
+abre outras notas nem segue links internos automaticamente e não modifica
+originais. Não há JSON parcial em caso de erro.
 O backup JSON e metadados podem conter informações pessoais; não compartilhe
 sem revisar. Não redirecione saída para os originais ou backup existente.
 Use armazenamento protegido e retenção adequada. Execute apenas em árvore

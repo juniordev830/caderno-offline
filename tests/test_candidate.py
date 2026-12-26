@@ -119,6 +119,39 @@ class CandidateTests(unittest.TestCase):
             self.assertTrue(all(p.read_bytes() == b'\x01' * 1000000
                                 for p in large_notes.iterdir()))
 
+            # Recover a selection without copying private/unreadable notes or
+            # moving files out of a notebook whose whole backup is too large.
+            selection = root / 'selection'
+            selection.mkdir()
+            selected = root / 'selected.json'
+            (large_notes / 'z.md').write_bytes(original)
+            (large_notes / 'a.md').write_bytes(b'# Selected')
+            (large_notes / 'bad.md').write_bytes(b'\xff')
+            original_files = {p.name: p.read_bytes() for p in large_notes.iterdir()}
+            def select(*ids):
+                return subprocess.run(
+                    [str(binary), '--notes-export-selected', str(large_notes), *ids],
+                    capture_output=True, timeout=10)
+            result = select('z', 'a')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout), {'version': 1, 'notes': [
+                {'id': 'a', 'content': '# Selected'},
+                {'id': 'z', 'content': original.decode('utf-8')},
+            ]})
+            self.assertEqual(select('a', 'z').stdout, result.stdout)
+            selected.write_bytes(result.stdout)
+            run('--notes-import', selection, selected)
+            self.assertEqual({p.name: p.read_bytes() for p in selection.iterdir()},
+                             {'a.md': b'# Selected', 'z.md': original})
+            for invalid in ([], ['a', 'a'], ['a', 'missing'], ['a', '../x'],
+                            ['a', '--limit'], ['a', 'bad'], ['A'],
+                            ['note-0', 'note-1', 'note-2']):
+                rejected = select(*invalid)
+                self.assertEqual(rejected.returncode, 2, rejected.stderr)
+                self.assertEqual(rejected.stdout, b'')
+            self.assertEqual({p.name: p.read_bytes() for p in large_notes.iterdir()},
+                             original_files)
+
             concurrent = root / 'concurrent'
             concurrent.mkdir()
             processes = []

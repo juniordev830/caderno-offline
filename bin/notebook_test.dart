@@ -419,6 +419,32 @@ int runNotebookTests() {
     }
   }));
 
+  scenario('backup selecionado recupera conteúdo exato sem abrir outras notas', () =>
+      withBook((book, folder) {
+    final content = '\uFEFF# Aula fictícia 😃\r\n[[destino]]';
+    final original = book.create('origem', content);
+    book.create('destino', 'Texto fictício não selecionado');
+    final broken = File(folder.path + '/ilegivel.md')..writeAsBytesSync([0xff]);
+    Link(folder.path + '/alias.md').createSync(folder.path + '/origem.md');
+    Directory(folder.path + '/pasta.md').createSync();
+    final exported = book.exportJson(selectedIds: ['origem']);
+    ensure(jsonEncode(jsonDecode(exported)) == jsonEncode({
+      'version': 1,
+      'notes': [{'id': 'origem', 'content': content}],
+    }), 'Backup deve manter os bytes e não incluir destinos dos links');
+    for (final ids in <List<String>>[
+      [], ['origem', 'origem'], ['origem', 'ausente'], ['ORIGEM'],
+      ['origem', '../fora'], ['origem', 'alias'], ['origem', 'pasta'],
+      ['origem', 'ilegivel'],
+    ]) {
+      fails(() => book.exportJson(selectedIds: ids));
+    }
+    fails(() => book.exportJson());
+    ensure(book.read('origem').modifiedAt == original.modifiedAt &&
+      book.readMarkdown('origem') == content && broken.readAsBytesSync().single == 0xff,
+      'Exportação e rejeições devem preservar arquivos e data de modificação');
+  }));
+
   scenario('backup com ID duplicado é rejeitado', () => withBook((book, folder) {
     final backup = jsonEncode({'version': 1, 'notes': [
       {'id': 'a', 'content': 'um'}, {'id': 'a', 'content': 'dois'}
