@@ -434,9 +434,30 @@ class Notebook {
     return {'notes': files.length, 'bytes': bytes, 'tags': orderedTags};
   }
 
-  String exportJson() {
+  /// Export the same versioned format for the entire notebook or an explicit
+  /// selection. Inventory names first, then open only the chosen notes.
+  String exportJson({List<String>? selectedIds}) {
     final files = _noteFiles();
-    final ids = files.keys.toList()..sort();
+    final List<String> ids;
+    if (selectedIds == null) {
+      ids = files.keys.toList();
+    } else {
+      if (selectedIds.isEmpty || selectedIds.length > maxNotes) {
+        throw const FormatException('Informe de 1 a 10000 IDs de notas');
+      }
+      final unique = <String>{};
+      for (final id in selectedIds) {
+        _validateId(id);
+        if (!unique.add(id)) {
+          throw const FormatException('ID repetido na seleção');
+        }
+        if (!files.containsKey(id)) {
+          throw const FormatException('Nota selecionada ausente ou não regular');
+        }
+      }
+      ids = unique.toList();
+    }
+    ids.sort();
     // Build the same versioned JSON one entry at a time. Count actual
     // serialized UTF-8 bytes, not just Markdown bytes (escaping can expand).
     // Budget one byte for the CLI's final newline; never emit partial JSON.

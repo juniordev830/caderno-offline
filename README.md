@@ -87,7 +87,7 @@ flowchart TD
     subgraph MAPA["Fluxo do projeto"]
         A("Pessoa no terminal")
         B("CLI, busca legada e filtros<br/>bin/main.dart")
-        C("Validação de fontes regulares, notas e backup 16 MB<br/>bin/notebook.dart")
+        C("Validação de notas, seleção e backup 16 MB<br/>bin/notebook.dart")
         G("Bloqueio exclusivo de gravação<br/>.caderno-offline.lock")
         D("Notas Markdown locais")
         E("Backup JSON versionado<br/>erros sem trechos das notas")
@@ -97,7 +97,7 @@ flowchart TD
         C -->|"lê"| D
         C -->|"reserva antes de alterar"| G
         G -->|"grava ou exclui; libera ao fim"| D
-        C -->|"exporta, valida ou restaura"| E
+        C -->|"exporta tudo ou seleção; valida e restaura"| E
         B -->|"formata resultados"| F
     end
     classDef entrada fill:#f1f3ff,stroke:#8b80ad,color:#222440;
@@ -162,6 +162,23 @@ destino. Sem a opção, o comando continua retornando JSON.
 `--notes-stats` e `--notes-export` abrangem o caderno inteiro: recebem
 apenas a pasta e rejeitam opções extras, sem gerar saída parcial.
 
+Para recuperar ou compartilhar somente notas explicitamente escolhidas, use
+`--notes-export-selected PASTA ID [ID ...]`. O backup mantém o mesmo formato
+JSON versionado e pode ser restaurado com os comandos de importação existentes:
+
+```sh
+dart run bin/main.dart --notes-export-selected examples/notas aula > selecao.json
+```
+
+Informe IDs exatos existentes (inclusive maiúsculas/minúsculas), de 1 a 10.000,
+sem duplicar. A ordem da saída é por ID, independentemente da ordem de entrada.
+Notas não selecionadas não têm o conteúdo aberto, inclusive quando ilegíveis.
+IDs inválidos, ausentes, links, notas selecionadas ilegíveis ou backup acima do
+limite recusam toda a exportação, sem JSON parcial. A seleção não inclui
+automaticamente destinos de links entre notas; para restaurar um conjunto
+autossuficiente, escolha também os destinos necessários. O JSON ainda contém
+todo o texto das notas selecionadas; revise antes de compartilhar.
+
 Em `--notes-stats`, o campo `bytes` soma os bytes UTF-8 armazenados nas
 notas Markdown, incluindo a marca BOM quando existir. A consulta não altera
 as notas nem lê arquivos de outras extensões.
@@ -195,7 +212,8 @@ em diretórios confiáveis: a inspeção não impede troca concorrente de caminh
 A prévia e importação limitam o JSON inteiro a 16 MB (16.000.000 bytes UTF-8),
 incluindo escapes e espaços. A exportação aplica o mesmo teto (inclui a quebra
 de linha da CLI), sem emitir JSON parcial. O caderno pode conter mais notas
-do que cabem em um único backup; divida-o em pastas menores para exportar.
+do que cabem em um único backup; exporte seleções menores com
+`--notes-export-selected`, sem mover as notas originais.
 O processamento ainda usa memória proporcional ao JSON aceito.
 Criação, edição, exclusão e importação reservam um marcador vazio
 `.caderno-offline.lock` por criação exclusiva antes de verificar conflitos
@@ -208,7 +226,7 @@ limite de 1 MB é aplicado ao arquivo original, incluindo o BOM.
 A API também rejeita Unicode inválido antes de criar ou atualizar notas,
 para não alterar silenciosamente o texto salvo. O backup JSON
 verifica todos os registros antes de iniciar a importação e não sobrescreve
-notas existentes por padrão. Para conferir a capacidade, criação e importação contam os arquivos de notas sem abrir seu conteúdo. Uma nota ilegível não impede gravar outra, continua contando para o limite e não é sobrescrita. A leitura, a listagem completa e a exportação ainda sinalizam o problema.
+notas existentes por padrão. Para conferir a capacidade, criação e importação contam os arquivos de notas sem abrir seu conteúdo. Uma nota ilegível não impede gravar outra, continua contando para o limite e não é sobrescrita. A leitura, a listagem completa e a exportação integral ainda sinalizam o problema; a exportação selecionada permite recuperar outras notas válidas.
 
 **Limitações:** armazenamento local, sem sincronização remota, autenticação
 ou criptografia. Até 1 MB por nota e 10 mil notas por caderno; a busca
