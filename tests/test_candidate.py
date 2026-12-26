@@ -92,6 +92,33 @@ class CandidateTests(unittest.TestCase):
                     self.assertEqual((restored / 'aula.md').read_bytes(), original)
                     self.assertEqual({p.name for p in restored.iterdir()}, {'aula.md'})
 
+            # Reject oversized input before decoding or mutating notes,
+            # including the compiled executable and both import modes.
+            large_backup = root / 'synthetic-private-large.json'
+            large_backup.write_bytes(b'{"version":1,"notes":[]}' + b' ' * 16000000)
+            for command in ('--notes-import-preview', '--notes-import'):
+                rejected = subprocess.run(
+                    [str(binary), command, str(restored), str(large_backup)],
+                    capture_output=True, timeout=10)
+                self.assertEqual(rejected.returncode, 2, rejected.stderr)
+                self.assertEqual(rejected.stdout, b'')
+                self.assertIn(b'16 MB', rejected.stderr)
+                self.assertNotIn(str(root).encode(), rejected.stderr)
+                self.assertEqual((restored / 'aula.md').read_bytes(), original)
+                self.assertEqual({p.name for p in restored.iterdir()}, {'aula.md'})
+            # Escaped JSON grows beyond the ceiling even with small notes.
+            large_notes = root / 'large-notes'
+            large_notes.mkdir()
+            for i in range(3):
+                (large_notes / f'note-{i}.md').write_bytes(b'\x01' * 1000000)
+            rejected = subprocess.run([str(binary), '--notes-export', str(large_notes)],
+                                      capture_output=True, timeout=10)
+            self.assertEqual(rejected.returncode, 2, rejected.stderr)
+            self.assertEqual(rejected.stdout, b'')
+            self.assertIn(b'16 MB', rejected.stderr)
+            self.assertTrue(all(p.read_bytes() == b'\x01' * 1000000
+                                for p in large_notes.iterdir()))
+
             concurrent = root / 'concurrent'
             concurrent.mkdir()
             processes = []
