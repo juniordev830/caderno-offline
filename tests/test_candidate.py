@@ -152,6 +152,20 @@ class CandidateTests(unittest.TestCase):
             self.assertEqual({p.name: p.read_bytes() for p in large_notes.iterdir()},
                              original_files)
 
+            # A backlink report may be shared without the source note bodies.
+            (restored / 'reference.md').write_bytes(b'# Fictitious title\n[[aula]] PRIVATE-FIXTURE')
+            result = subprocess.run([str(binary), '--notes-backlinks', str(restored),
+                                     'aula', '--limit', '1', '--metadata-only'],
+                                    capture_output=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = json.loads(result.stdout)
+            self.assertEqual(len(report), 1)
+            self.assertEqual(report[0]['id'], 'reference')
+            self.assertNotIn('content', report[0])
+            self.assertNotIn(b'PRIVATE-FIXTURE', result.stdout)
+            self.assertEqual((restored / 'reference.md').read_bytes(),
+                             b'# Fictitious title\n[[aula]] PRIVATE-FIXTURE')
+
             concurrent = root / 'concurrent'
             concurrent.mkdir()
             processes = []
