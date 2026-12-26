@@ -314,6 +314,35 @@ int runNotebookTests() {
     ensure((backup['notes'] as List).length == 1, 'Conteúdo');
   }));
 
+  scenario('backup limita bytes JSON incluindo escapes e preserva originais', () => withBook((book, folder) {
+    const limit = 16000000;
+    final source = File('${folder.parent.path}/${folder.uri.pathSegments.where((s) => s.isNotEmpty).last}-backup.json');
+    try {
+      final valid = '{"version":1,"notes":[]}';
+      final exact = valid.padRight(limit);
+      source.writeAsStringSync(exact);
+      ensure(Notebook.readBackupSource(source).length == limit, 'Limite inclusivo');
+      ensure(book.previewImportJson(exact)['can_import'] == true, 'Prévia no limite');
+      final tooLarge = exact + ' ';
+      source.writeAsStringSync(tooLarge);
+      fails(() => Notebook.readBackupSource(source));
+      fails(() => book.previewImportJson(tooLarge));
+      fails(() => book.importJson(tooLarge));
+      ensure(folder.listSync().isEmpty, 'Backup acima do limite gravou notas');
+      final content = List.filled(1000000, '\u0001').join();
+      for (var id = 0; id < 3; id++) {
+        File('${folder.path}/note$id.md').writeAsStringSync(content);
+      }
+      fails(() => book.exportJson());
+      for (var id = 0; id < 3; id++) {
+        ensure(File('${folder.path}/note$id.md').readAsStringSync() == content,
+          'Exportação alterou original');
+      }
+    } finally {
+      if (source.existsSync()) source.deleteSync();
+    }
+  }));
+
   scenario('prévia distingue notas novas e conflitos sem gravar', () =>
       withBook((book, folder) {
     book.create('aula', '# Original');

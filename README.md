@@ -87,7 +87,7 @@ flowchart TD
     subgraph MAPA["Fluxo do projeto"]
         A("Pessoa no terminal")
         B("CLI, busca legada e filtros<br/>bin/main.dart")
-        C("Validação de fontes regulares, notas e backup<br/>bin/notebook.dart")
+        C("Validação de fontes regulares, notas e backup 16 MB<br/>bin/notebook.dart")
         G("Bloqueio exclusivo de gravação<br/>.caderno-offline.lock")
         D("Notas Markdown locais")
         E("Backup JSON versionado<br/>erros sem trechos das notas")
@@ -192,8 +192,11 @@ As fontes explícitas de Markdown e JSON devem ser arquivos regulares, sem
 link simbólico final; FIFO e outros arquivos especiais são recusados antes
 da leitura, com diagnóstico que não reproduz o caminho privado. Use fontes
 em diretórios confiáveis: a inspeção não impede troca concorrente de caminhos.
-O backup é carregado em memória, sem teto agregado de bytes, e deve ter
-tamanho compatível com os recursos locais.
+A prévia e importação limitam o JSON inteiro a 16 MB (16.000.000 bytes UTF-8),
+incluindo escapes e espaços. A exportação aplica o mesmo teto (inclui a quebra
+de linha da CLI), sem emitir JSON parcial. O caderno pode conter mais notas
+do que cabem em um único backup; divida-o em pastas menores para exportar.
+O processamento ainda usa memória proporcional ao JSON aceito.
 Criação, edição, exclusão e importação reservam um marcador vazio
 `.caderno-offline.lock` por criação exclusiva antes de verificar conflitos
 ou capacidade. Outra gravação pela CLI no mesmo caderno falha com código 2

@@ -36,6 +36,7 @@ class Notebook {
   final Directory folder;
   static const int maxNoteBytes = 1000000;
   static const int maxNotes = 10000;
+  static const int maxBackupBytes = 16000000;
   static final RegExp _idPattern = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$');
   static final RegExp _linkPattern = RegExp(r'\[\[([A-Za-z0-9][A-Za-z0-9_-]{0,79})\]\]');
   // Do not silently treat the first 32 characters of an oversized tag as valid.
@@ -138,10 +139,14 @@ class Notebook {
   /// The backup is a separate explicit source, not a notebook entry.
   static String readBackupSource(File file) {
     _checkSource(file);
+    final Uint8List bytes;
     try {
-      return file.readAsStringSync();
+      bytes = _readBounded(file, maxBackupBytes, 'Backup JSON maior que 16 MB');
     } on FileSystemException {
       throw const FileSystemException('Não foi possível ler o backup');
+    }
+    try {
+      return utf8.decode(bytes);
     } on FormatException {
       throw const FormatException('Backup JSON inválido');
     }
@@ -154,22 +159,26 @@ class Notebook {
     }
   }
 
-  static String _readMarkdown(File file, {required bool preserveBom}) {
+  static Uint8List _readBounded(File file, int maxBytes, String message) {
     final reader = file.openSync();
     final contentBytes = BytesBuilder(copy: false);
     try {
       while (true) {
         final block = reader.readSync(8192);
         if (block.isEmpty) break;
-        if (contentBytes.length + block.length > maxNoteBytes) {
-          throw const FormatException('Nota maior que 1 MB');
+        if (contentBytes.length + block.length > maxBytes) {
+          throw FormatException(message);
         }
         contentBytes.add(block);
       }
     } finally {
       reader.closeSync();
     }
-    final bytes = contentBytes.takeBytes();
+    return contentBytes.takeBytes();
+  }
+
+  static String _readMarkdown(File file, {required bool preserveBom}) {
+    final bytes = _readBounded(file, maxNoteBytes, 'Nota maior que 1 MB');
     final content = utf8.decode(bytes);
     // Dart consumes a leading BOM; stored and backed-up Markdown must keep it.
     if (preserveBom && bytes.length >= 3 &&
@@ -428,13 +437,33 @@ class Notebook {
   String exportJson() {
     final files = _noteFiles();
     final ids = files.keys.toList()..sort();
-    return const JsonEncoder.withIndent('  ').convert({
-      'version': 1,
-      'notes': ids.map((id) => {
+    // Build the same versioned JSON one entry at a time. Count actual
+    // serialized UTF-8 bytes, not just Markdown bytes (escaping can expand).
+    // Budget one byte for the CLI's final newline; never emit partial JSON.
+    final output = StringBuffer();
+    var bytes = 0;
+    void append(String part) {
+      bytes += utf8.encode(part).length;
+      if (bytes >= maxBackupBytes) {
+        throw const FormatException('Backup JSON maior que 16 MB');
+      }
+      output.write(part);
+    }
+    append('{\n  "version": 1,\n  "notes": [');
+    for (var i = 0; i < ids.length; i++) {
+      final id = ids[i];
+      final entry = const JsonEncoder.withIndent('  ').convert({
         'id': id,
         'content': _readNoteContent(files[id]!, preserveBom: true),
-      }).toList(),
-    });
+      });
+      append(i == 0 ? '\n' : ',\n');
+      for (final (index, line) in entry.split('\n').indexed) {
+        if (index != 0) append('\n');
+        append('    $line');
+      }
+    }
+    append(ids.isEmpty ? ']\n}' : '\n  ]\n}');
+    return output.toString();
   }
 
   bool _matchesBackup(File file, String content) {
@@ -457,6 +486,10 @@ class Notebook {
     String source, {required bool skipIdentical}
   ) {
     _checkFolder();
+    if (source.length > maxBackupBytes ||
+        utf8.encode(source).length > maxBackupBytes) {
+      throw const FormatException('Backup JSON maior que 16 MB');
+    }
     final Object? data;
     try {
       data = jsonDecode(source.startsWith('\uFEFF') ? source.substring(1) : source);
