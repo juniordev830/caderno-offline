@@ -86,12 +86,12 @@ Execute também `dart analyze bin` para verificar o código. O GitHub Actions re
 flowchart TD
     subgraph MAPA["Fluxo do projeto"]
         A("Pessoa no terminal")
-        B("CLI, busca legada e filtros<br/>bin/main.dart")
+        B("CLI, busca legada, filtros e resumo<br/>bin/main.dart")
         C("Validação de notas, seleção e backup 16 MB<br/>bin/notebook.dart")
         G("Bloqueio exclusivo de gravação<br/>.caderno-offline.lock")
         D("Notas Markdown locais")
         E("Backup JSON versionado<br/>erros sem trechos das notas")
-        F("Saída JSON ou Markdown<br/>bin/main.dart")
+        F("Saída JSON, contagens ou Markdown<br/>bin/main.dart")
         A -->|"chama comando"| B
         B -->|"consulta ou atualiza o caderno"| C
         C -->|"lê"| D
@@ -159,8 +159,9 @@ ausência de quebra de linha final. Redirecione para um arquivo fora do
 caderno, por exemplo `> copia-da-nota.md`, sem usar o arquivo original como
 destino. Sem a opção, o comando continua retornando JSON.
 
-`--notes-stats` e `--notes-export` abrangem o caderno inteiro: recebem
-apenas a pasta e rejeitam opções extras, sem gerar saída parcial.
+`--notes-stats` e `--notes-export` abrangem o caderno inteiro, sem paginação.
+A exportação recebe apenas a pasta; estatísticas aceitam somente a opção
+opcional `--summary-only`. Argumentos não reconhecidos são recusados sem saída parcial.
 
 Para recuperar ou compartilhar somente notas explicitamente escolhidas, use
 `--notes-export-selected PASTA ID [ID ...]`. O backup mantém o mesmo formato
@@ -181,7 +182,16 @@ todo o texto das notas selecionadas; revise antes de compartilhar.
 
 Em `--notes-stats`, o campo `bytes` soma os bytes UTF-8 armazenados nas
 notas Markdown, incluindo a marca BOM quando existir. A consulta não altera
-as notas nem lê arquivos de outras extensões.
+as notas nem lê arquivos de outras extensões. Para devolver somente contagens
+sem revelar nomes de tags, use:
+```sh
+dart run bin/main.dart --notes-stats examples/notas --summary-only
+```
+O JSON inclui `notes`, `bytes`, `distinctTags` (tags diferentes) e
+`notesWithTags` (notas com pelo menos uma tag), sem IDs, títulos, corpos
+ou rótulos de tags. Tags repetidas não aumentam o total de tags diferentes.
+A consulta ainda lê todas as notas e recusa entradas ilegíveis; as contagens
+podem revelar atividade, portanto não garantem anonimato.
 
 Busca e tag aceitam `--offset N` (a partir de 0) e `--limit N` (1 a 1000).
 Sem opções, retornam até 100 notas em ordem de ID. A listagem, por sua vez,

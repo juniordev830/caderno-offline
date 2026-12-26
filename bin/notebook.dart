@@ -415,18 +415,27 @@ class Notebook {
     };
   }
 
-  Map<String, Object> stats() {
+  Map<String, Object> stats({bool summaryOnly = false}) {
     final files = _noteFiles();
     final tags = <String, int>{};
     var bytes = 0;
+    var notesWithTags = 0;
     for (final file in files.values) {
       // Count the same bytes that can be restored from a backup, including BOM.
       final stored = _readNoteContent(file, preserveBom: true);
       bytes += utf8.encode(stored).length;
       final content = stored.startsWith('\uFEFF') ? stored.substring(1) : stored;
-      for (final tag in extractTags(content)) {
+      final noteTags = extractTags(content);
+      if (noteTags.isNotEmpty) notesWithTags++;
+      for (final tag in noteTags) {
         tags[tag] = (tags[tag] ?? 0) + 1;
       }
+    }
+    if (summaryOnly) {
+      return {
+        'notes': files.length, 'bytes': bytes,
+        'distinctTags': tags.length, 'notesWithTags': notesWithTags,
+      };
     }
     final orderedTags = Map.fromEntries(
       tags.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),
