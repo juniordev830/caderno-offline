@@ -512,6 +512,42 @@ class Notebook {
     }
   }
 
+  /// JSON decoding alone silently keeps the last of duplicate object keys.
+  /// Scan the already validated JSON, keeping one key set per object. Strings
+  /// are skipped as units, so punctuation inside a note is not structural.
+  static void _rejectDuplicateJsonKeys(String source) {
+    final containers = <Set<String>?>[];
+    bool whitespace(int code) =>
+        code == 0x20 || code == 0x09 || code == 0x0a || code == 0x0d;
+    for (var i = 0; i < source.length; i++) {
+      final code = source.codeUnitAt(i);
+      if (code == 0x7b) {
+        containers.add(<String>{}); // {
+      } else if (code == 0x5b) {
+        containers.add(null); // [
+      } else if (code == 0x7d || code == 0x5d) {
+        containers.removeLast();
+      } else if (code == 0x22) {
+        final start = i;
+        i++;
+        while (source.codeUnitAt(i) != 0x22) {
+          if (source.codeUnitAt(i) == 0x5c) i++; // escaped character
+          i++;
+        }
+        var next = i + 1;
+        while (next < source.length && whitespace(source.codeUnitAt(next))) {
+          next++;
+        }
+        if (next < source.length && source.codeUnitAt(next) == 0x3a) {
+          final key = jsonDecode(source.substring(start, i + 1)) as String;
+          if (!containers.last!.add(key)) {
+            throw const FormatException('Backup JSON contém campo repetido');
+          }
+        }
+      }
+    }
+  }
+
   (Map<String, String>, int, int, bool, int) _inspectImport(
     String source, {required bool skipIdentical}
   ) {
@@ -520,14 +556,16 @@ class Notebook {
         utf8.encode(source).length > maxBackupBytes) {
       throw const FormatException('Backup JSON maior que 16 MB');
     }
+    final jsonSource = source.startsWith('\uFEFF') ? source.substring(1) : source;
     final Object? data;
     try {
-      data = jsonDecode(source.startsWith('\uFEFF') ? source.substring(1) : source);
+      data = jsonDecode(jsonSource);
     } on FormatException {
       // The decoder's exception contains a source excerpt; a backup may
       // hold private notes. Never propagate the original exception.
       throw const FormatException('Backup JSON inválido');
     }
+    _rejectDuplicateJsonKeys(jsonSource);
     if (data is! Map || data['version'] != 1 || data['notes'] is! List) {
       throw const FormatException('Backup JSON inválido');
     }
