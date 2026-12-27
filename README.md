@@ -325,6 +325,12 @@ links simbólicos e destinos ausentes aparecem com `exists: false`. Como nos
 backlinks, o comando não interpreta caminhos, seções, apelidos ou a estrutura
 do Markdown; referências simples em blocos de código podem aparecer.
 
+`--notes-create PASTA ID FONTE.md --metadata-only` e
+`--notes-update PASTA ID FONTE.md --metadata-only` omitem o campo `content`
+do recibo JSON, sem alterar o Markdown gravado. IDs, títulos, tags e datas
+ainda podem conter informações pessoais. Sem a opção, o recibo mantém o
+formato anterior e inclui o conteúdo.
+
 ## Código e roteiro de estudo
 
 Como garantir que uma edição incompleta não comprometa a nota armazenada? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.

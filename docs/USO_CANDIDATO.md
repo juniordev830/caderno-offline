@@ -23,7 +23,7 @@ umask 077
 demo=$(mktemp -d)
 mkdir "$demo/notas" "$demo/restaurado"
 printf '# Aula fictícia\nExemplo #estudo\n' > "$demo/entrada.md"
-dart run bin/main.dart --notes-create "$demo/notas" aula "$demo/entrada.md"
+dart run bin/main.dart --notes-create "$demo/notas" aula "$demo/entrada.md" --metadata-only
 dart run bin/main.dart --notes-search "$demo/notas" exemplo --metadata-only
 dart run bin/main.dart --notes-export "$demo/notas" > "$demo/backup.json"
 dart run bin/main.dart --notes-import-preview "$demo/restaurado" "$demo/backup.json"
@@ -47,6 +47,12 @@ continuam presentes). A opção final também aceita paginação.
 Use `--notes-stats PASTA --summary-only` para devolver apenas contagens
 de notas, bytes, tags distintas e notas com tags, sem seus rótulos.
 A consulta ainda lê todas as notas; contagens podem revelar atividade.
+`--notes-create PASTA ID FONTE.md --metadata-only` e
+`--notes-update PASTA ID FONTE.md --metadata-only` omitem o campo `content`
+do recibo JSON, sem alterar o Markdown gravado. IDs, títulos, tags e datas
+ainda podem conter informações pessoais. Sem a opção, o recibo mantém o
+formato anterior e inclui o conteúdo.
+
 O backup JSON e metadados podem conter informações pessoais; não compartilhe
 sem revisar. Não redirecione saída para os originais ou backup existente.
 Use armazenamento protegido e retenção adequada. Execute apenas em árvore

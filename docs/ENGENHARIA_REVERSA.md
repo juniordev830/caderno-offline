@@ -15,6 +15,8 @@ Anotações Markdown com consulta e armazenamento local. bin/main.dart recebe o 
 | [bin/main.dart](../bin/main.dart) | Ponto de leitura para entrada ou composição | `main` |
 | [bin/notebook.dart](../bin/notebook.dart) | Implementação | `NoteRecord`, `Notebook`, `_checkFolder`, `_validateContent`, `_writeAtomic`, `delete` |
 
+A redução do recibo de criação/edição ocorre em `main`, depois de `Notebook` gravar e reler a nota. A validação e a persistência são as mesmas com ou sem `--metadata-only`; o teste do pacote verifica CLI e AOT.
+
 ## Configuração e referências
 
 Ambiente e dependências: [pubspec.yaml](../pubspec.yaml).
