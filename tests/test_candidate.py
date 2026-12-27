@@ -54,7 +54,9 @@ class CandidateTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 return result.stdout
 
-            run('--notes-create', notes, 'aula', source)
+            created = json.loads(run('--notes-create', notes, 'aula', source, '--metadata-only'))
+            self.assertEqual(created['id'], 'aula')
+            self.assertNotIn('content', created)
             listing = json.loads(run('--notes-search', notes, 'conteudo', '--metadata-only'))
             self.assertEqual(listing[0]['id'], 'aula')
             self.assertNotIn('content', listing[0])
@@ -78,6 +80,29 @@ class CandidateTests(unittest.TestCase):
                 [DART, 'compile', 'exe', 'bin/main.dart', '-o', str(binary)],
                 cwd=app, capture_output=True, timeout=120)
             self.assertEqual(compilation.returncode, 0, compilation.stderr)
+            def update(*flags):
+                return subprocess.run(
+                    [str(binary), '--notes-update', str(restored), 'aula',
+                     str(source), *flags], capture_output=True, timeout=10)
+
+            updated_bytes = original + b'\r\nCorpo ficticio reservado'
+            source.write_bytes(updated_bytes)
+            unknown = update('--metadata-only', '--metadata-only')
+            self.assertEqual(unknown.returncode, 2, unknown.stderr)
+            self.assertEqual(unknown.stdout, b'')
+            self.assertEqual((restored / 'aula.md').read_bytes(), original)
+            private = update('--metadata-only')
+            self.assertEqual(private.returncode, 0, private.stderr)
+            self.assertEqual(set(json.loads(private.stdout)),
+                             {'id', 'title', 'tags', 'modified_at'})
+            self.assertNotIn(b'Corpo ficticio reservado', private.stdout)
+            self.assertEqual((restored / 'aula.md').read_bytes(), updated_bytes)
+            source.write_bytes(original)
+            standard = update()
+            self.assertEqual(standard.returncode, 0, standard.stderr)
+            self.assertEqual(json.loads(standard.stdout)['content'],
+                             original.decode('utf-8-sig'))
+            self.assertEqual((restored / 'aula.md').read_bytes(), original)
             # Explicit source files must be regular and must not reveal paths.
             if os.name == 'posix':
                 pipe = root / 'synthetic-private-pipe'

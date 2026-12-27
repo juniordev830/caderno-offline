@@ -797,11 +797,16 @@ void main(List<String> args) {
      return;
     case '--notes-create':
     case '--notes-update':
-     if(args.length!=4) throw FormatException('Informe ID e arquivo Markdown');
+     final metadataOnly=args.length==5 && args[4]=='--metadata-only';
+     if(args.length!=4 && !metadataOnly) {
+      throw const FormatException('Informe ID e arquivo Markdown e, se desejar, --metadata-only');
+     }
      final text=Notebook.readMarkdownSource(File(args[3]));
      final note=args[0]=='--notes-create'
        ? book.create(args[2],text) : book.update(args[2],text);
-     print(json.convert(note.toJson()));
+     final response=note.toJson();
+     if(metadataOnly) response.remove('content');
+     print(json.convert(response));
      return;
     default:
      throw FormatException('Comando de caderno desconhecido');
