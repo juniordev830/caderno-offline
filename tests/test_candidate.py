@@ -178,6 +178,32 @@ class CandidateTests(unittest.TestCase):
                     self.assertEqual((restored / 'aula.md').read_bytes(), original)
                     self.assertEqual({p.name for p in restored.iterdir()}, {'aula.md'})
 
+            # Permission diagnostics must not reveal local note paths.
+            # Root can read mode-000 files, so this denial is meaningful only
+            # on a regular Linux account (including the CI runner).
+            if sys.platform.startswith('linux') and os.geteuid() != 0:
+                private_note = restored / 'PRIVATE-FIXTURE.md'
+                private_note.write_bytes(b'# Synthetic private note')
+                private_note.chmod(0)
+                try:
+                    for args in (
+                        ['--notes-read', str(restored), 'PRIVATE-FIXTURE'],
+                        ['--notes-list', str(restored)],
+                        ['--notes-export', str(restored)],
+                    ):
+                        denied = subprocess.run(
+                            [str(binary), *args], capture_output=True, timeout=10)
+                        self.assertEqual(denied.returncode, 2, denied.stderr)
+                        self.assertEqual(denied.stdout, b'')
+                        self.assertIn(b'Falha de acesso ao sistema de arquivos', denied.stderr)
+                        self.assertNotIn(b'PRIVATE-FIXTURE', denied.stderr)
+                        self.assertNotIn(str(root).encode(), denied.stderr)
+                finally:
+                    private_note.chmod(0o600)
+                self.assertEqual(private_note.read_bytes(), b'# Synthetic private note')
+                self.assertEqual((restored / 'aula.md').read_bytes(), original)
+                private_note.unlink()
+
             # Reject ambiguous field names even when escaped aliases decode
             # to the same key. Both preview and AOT import must leave notes intact.
             ambiguous = root / 'ambiguous.json'

@@ -704,6 +704,65 @@ int testExplicitSourceFilesCli(Directory temp) {
  return checks;
 }
 
+/// Unix permission errors used to include the full private note/folder path.
+int testFilesystemDiagnosticsCli(Directory temp) {
+ if (!Platform.isLinux || Process.runSync('id',['-u']).stdout.toString().trim()=='0') {
+  // UID 0 can read mode-000 fixtures and cannot reproduce this denial.
+  return 0;
+ }
+ final notes=Directory('${temp.path}/PASTA_PRIVADA_FICTICIA')..createSync();
+ final original=utf8.encode('# Nota sintética\ncorpo fictício');
+ final source=File('${notes.path}/NOTA_PRIVADA_FICTICIA.md')..writeAsBytesSync(original);
+ void mode(String value, String path) {
+  if(Process.runSync('chmod',[value,path]).exitCode!=0) {
+   throw StateError('Não foi possível configurar fixture de permissões');
+  }
+ }
+ ProcessResult run(List<String> args) => Process.runSync(
+  Platform.resolvedExecutable,[Platform.script.toFilePath(),...args]);
+ void denied(List<String> args) {
+  final result=run(args);
+  if(result.exitCode!=2 || result.stdout!='' ||
+      !result.stderr.toString().contains('Falha de acesso ao sistema de arquivos') ||
+      result.stderr.toString().contains('PRIVADA_FICTICIA') ||
+      result.stderr.toString().contains(temp.path)) {
+   throw StateError('Falha de filesystem deve omitir caminhos privados: ${args.first}');
+  }
+ }
+ mode('000',source.path);
+ try {
+  for(final args in [
+   ['--notes-read',notes.path,'NOTA_PRIVADA_FICTICIA'],
+   ['--notes-read',notes.path,'NOTA_PRIVADA_FICTICIA','--markdown'],
+   ['--notes-list',notes.path],
+   ['--notes-search',notes.path,'nota'],
+   ['--notes-stats',notes.path],
+   ['--notes-export',notes.path],
+   ['--notes-export-selected',notes.path,'NOTA_PRIVADA_FICTICIA'],
+   ['--notes-link-audit',notes.path],
+  ]) {
+   denied(args);
+  }
+ } finally {
+  mode('600',source.path);
+ }
+ mode('000',notes.path);
+ try {
+  denied(['--notes-list',notes.path]);
+  denied([notes.path,'nota']);
+ } finally {
+  mode('700',notes.path);
+ }
+ final absent=run(['--notes-read',notes.path,'ausente']);
+ if(absent.exitCode!=2 || absent.stdout!='' ||
+     !absent.stderr.toString().contains('Nota não encontrada') ||
+     base64Encode(source.readAsBytesSync())!=base64Encode(original) ||
+     notes.listSync().length!=1) {
+  throw StateError('Diagnóstico de ausência ou preservação da origem falhou');
+ }
+ return 11;
+}
+
 void main(List<String> args) {
  try {
   if(args.length==1 && args[0]=='--self-test') {
@@ -722,7 +781,7 @@ void main(List<String> args) {
     }
     cliChecks++;
     if(searchNotes(temp,'rust').length!=1 || searchNotes(temp,'ausente').isNotEmpty) throw StateError('Teste falhou');
-    cliChecks+=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testMalformedBackupCli(temp)+testAmbiguousBackupCli(temp)+testWholeNotebookCommandsCli(temp)+testStatsSummaryCli(temp)+testRawReadCli(temp)+testMetadataOnlyCli(temp)+testNotebookPathCli(temp)+testLegacyReadCli(temp)+testExplicitSourceFilesCli(temp);
+    cliChecks+=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testMalformedBackupCli(temp)+testAmbiguousBackupCli(temp)+testWholeNotebookCommandsCli(temp)+testStatsSummaryCli(temp)+testRawReadCli(temp)+testMetadataOnlyCli(temp)+testNotebookPathCli(temp)+testLegacyReadCli(temp)+testExplicitSourceFilesCli(temp)+testFilesystemDiagnosticsCli(temp);
    } finally {temp.deleteSync(recursive:true);}
    print('2 cenários originais + ' + runNotebookTests().toString() + ' cenários de notebook + $cliChecks de CLI OK'); return;
   }
@@ -854,5 +913,12 @@ void main(List<String> args) {
   }
   if(args.length!=2) throw FormatException('Uso: dart run bin/main.dart PASTA TERMO');
   print(const JsonEncoder.withIndent('  ').convert(searchNotes(Directory(args[0]),args[1])));
+ } on FileSystemException catch(error) {
+  // OS diagnostics include private paths and occasionally control characters.
+  // Keep the application's own pathless diagnostics, but not OS details.
+  final message=(error.path==null || error.path!.isEmpty) && error.osError==null
+      ? error.message : 'Falha de acesso ao sistema de arquivos';
+  stderr.writeln('Erro: $message');
+  exitCode=2;
  } catch(e) {stderr.writeln('Erro: $e'); exitCode=2;}
 }
