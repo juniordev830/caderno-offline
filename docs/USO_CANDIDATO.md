@@ -4,6 +4,10 @@ Candidato local em código-fonte Dart 3.5.4, sem pacotes externos. Não contém
 SDK, notas, exemplos de dados, backups, credenciais ou executáveis. Ainda
 não existe licença autoral declarada: não é autorização de distribuição
 comercial. O Dart SDK é instalado separadamente pelo operador.
+A construção a partir do checkout recusa fontes não regulares, aliases físicos
+ou mudanças detectadas por identidade, tamanho e metadados durante a leitura.
+Use checkout e destino confiáveis; esta verificação não bloqueia escritores
+externos nem garante um snapshot atômico das fontes.
 
 Extraia em diretório novo. Confira o SHA-256 de cada entrada, por exemplo,
 no Linux: `sha256sum -c SHA256SUMS`. O manifesto verifica integridade,
