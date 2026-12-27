@@ -1,5 +1,6 @@
 """Exercise the extracted candidate with synthetic notes and no SDK bundle."""
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -7,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,7 +19,62 @@ FILES = {'bin/main.dart', 'bin/notebook.dart', 'bin/notebook_test.dart',
          'README.md', 'pubspec.yaml', 'SHA256SUMS'}
 
 
+spec = importlib.util.spec_from_file_location('package_cli', SCRIPT)
+package_cli = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(package_cli)
+
+
 class CandidateTests(unittest.TestCase):
+    def test_refuses_hardlinked_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            source = root / 'source.dart'
+            other = root / 'private-fixture.txt'
+            other.write_bytes(b'fictitious private fixture')
+            os.link(other, source)
+            destination = root / 'candidate.zip'
+            with patch.object(package_cli, 'ROOT', root), patch.object(
+                    package_cli, 'FILES', {'source.dart': source.name}):
+                with self.assertRaises(ValueError):
+                    package_cli.build(destination)
+            self.assertFalse(destination.exists())
+            self.assertEqual(other.read_bytes(), b'fictitious private fixture')
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX source replacement')
+    def test_refuses_detectable_source_changes(self):
+        for operation in ('append', 'replace'):
+            with self.subTest(operation=operation), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp).resolve()
+                source = root / 'source.dart'
+                source.write_bytes(b'fictitious source')
+                destination = root / 'candidate.zip'
+                before = source.stat()
+                real_fstat = os.fstat
+                changed = False
+
+                def change_after_open(fd):
+                    nonlocal changed
+                    result = real_fstat(fd)
+                    if not changed and os.path.samestat(result, before):
+                        changed = True
+                        if operation == 'append':
+                            with source.open('ab') as stream:
+                                stream.write(b' changed')
+                        else:
+                            replacement = root / 'replacement'
+                            replacement.write_bytes(b'fictitious replacement')
+                            replacement.replace(source)
+                    return result
+
+                with patch.object(package_cli, 'ROOT', root), patch.object(
+                        package_cli, 'FILES', {'source.dart': source.name}), patch.object(
+                        package_cli.os,
+                        'fstat', side_effect=change_after_open):
+                    with self.assertRaises(ValueError):
+                        package_cli.build(destination)
+                self.assertTrue(changed)
+                self.assertFalse(destination.exists())
+
     def test_reproducible_package_and_restore(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

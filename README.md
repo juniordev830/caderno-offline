@@ -47,6 +47,9 @@ python3 tests/test_candidate.py
 python3 scripts/benchmark_cli.py
 ```
 
+O empacotador rejeita fontes não regulares, links simbólicos ou múltiplos
+links físicos e alterações detectadas durante a leitura, antes de criar o ZIP.
+Use checkout e destino confiáveis: não é um snapshot atômico.
 O teste extrai dois ZIPs byte a byte iguais, confere os hashes, recusa
 sobrescrita e executa criação, consulta, exportação, prévia e restauração
 com dados sintéticos. Também compila o código extraído e executa 20 processos
@@ -92,6 +95,9 @@ flowchart TD
         D("Notas Markdown locais")
         E("Backup JSON versionado<br/>erros sem trechos das notas")
         F("Saída JSON, contagens ou Markdown<br/>bin/main.dart")
+        P("Empacotamento de fontes permitidas<br/>scripts/package_cli.py")
+        Z("ZIP e SHA-256<br/>coleta estável verificada")
+        P -->|"valida origem e coleta"| Z
         A -->|"chama comando"| B
         B -->|"consulta ou atualiza o caderno"| C
         C -->|"lê"| D
@@ -102,8 +108,8 @@ flowchart TD
     end
     classDef entrada fill:#f1f3ff,stroke:#8b80ad,color:#222440;
     classDef resultado fill:#e6f4ea,stroke:#82a993,color:#20362b;
-    class A,B,C,G entrada;
-    class D,E,F resultado;
+    class A,B,C,G,P entrada;
+    class D,E,F,Z resultado;
     style MAPA fill:#e4e8fb,stroke:#9b8cba,color:#232642;
     linkStyle default stroke:#51466e,stroke-width:2px;
 ```
