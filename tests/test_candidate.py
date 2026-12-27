@@ -178,6 +178,24 @@ class CandidateTests(unittest.TestCase):
                     self.assertEqual((restored / 'aula.md').read_bytes(), original)
                     self.assertEqual({p.name for p in restored.iterdir()}, {'aula.md'})
 
+            # Reject ambiguous field names even when escaped aliases decode
+            # to the same key. Both preview and AOT import must leave notes intact.
+            ambiguous = root / 'ambiguous.json'
+            content = (b'{"version":1,"notes":[{"id":"new",'
+                       b'"content":"PRIVATE-FIXTURE","\\u0063ontent":"other"}]}')
+            ambiguous.write_bytes(content)
+            for command in ('--notes-import-preview', '--notes-import'):
+                rejected = subprocess.run(
+                    [str(binary), command, str(restored), str(ambiguous)],
+                    capture_output=True, timeout=10)
+                self.assertEqual(rejected.returncode, 2, rejected.stderr)
+                self.assertEqual(rejected.stdout, b'')
+                self.assertNotIn(b'PRIVATE-FIXTURE', rejected.stderr)
+                self.assertIn(b'campo repetido', rejected.stderr)
+                self.assertEqual(ambiguous.read_bytes(), content)
+                self.assertEqual((restored / 'aula.md').read_bytes(), original)
+                self.assertEqual({p.name for p in restored.iterdir()}, {'aula.md'})
+
             # Reject oversized input before decoding or mutating notes,
             # including the compiled executable and both import modes.
             large_backup = root / 'synthetic-private-large.json'

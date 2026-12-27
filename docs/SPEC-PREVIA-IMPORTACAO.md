@@ -10,7 +10,9 @@ caderno e se conflita com notas existentes.
   `can_import: false`. Arquivo ou esquema inválido continua sendo erro.
   JSON malformado não deve divulgar trechos da entrada em mensagens de
   erro, inclusive na importação real; o diagnóstico não inclui a fonte
-  da exceção do decodificador.
+  da exceção do decodificador. Campos repetidos no mesmo objeto JSON
+  (inclusive nomes idênticos após decodificação dos escapes) são inválidos.
+  Repetir nomes de campos em objetos distintos continua permitido.
 - A prévia não grava nada nem mostra IDs ou texto de notas. Não é uma
   reserva: a importação efetiva obtém o marcador exclusivo de gravação
   e repete a validação no estado atual. Se outra instância estiver

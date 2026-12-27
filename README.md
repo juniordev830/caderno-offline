@@ -268,7 +268,9 @@ bloqueio ocupado, preservação de dados e retomada após liberação.
 
 `--notes-import-preview` informa a quantidade de notas novas e em conflito,
 se o total cabe no caderno e se o backup pode ser importado sem sobrescrita.
-A prévia não devolve conteúdo nem altera arquivos. Se o JSON estiver malformado,
+A prévia não devolve conteúdo nem altera arquivos. Campos JSON repetidos no
+mesmo objeto, inclusive nomes equivalentes após decodificar escapes, são
+recusados antes de restaurar qualquer nota. Se o JSON estiver malformado,
 a prévia e a importação falham com código 2, sem imprimir trechos do backup
 no diagnóstico e sem gravar notas. A importação real repete as
 verificações. Veja a [especificação da prévia](docs/SPEC-PREVIA-IMPORTACAO.md).

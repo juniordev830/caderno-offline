@@ -432,6 +432,46 @@ int testMalformedBackupCli(Directory temp) {
  return checks;
 }
 
+int testAmbiguousBackupCli(Directory temp) {
+ final target=Directory('${temp.path}/backup-ambiguo')..createSync();
+ final note=File('${target.path}/anterior.md')..writeAsStringSync('# Nota original');
+ final backup=File('${temp.path}/ambiguo.json');
+ final original=base64Encode(note.readAsBytesSync());
+ var checks=0;
+ for(final malformed in [
+  r'{"version":2,"version":1,"notes":[{"id":"nova","content":"FICTICIO"}]}',
+  r'{"version":1,"notes":[],"notes":[{"id":"nova","content":"FICTICIO"}]}',
+  r'{"version":1,"notes":[{"id":"anterior","\u0069d":"nova","content":"FICTICIO"}]}',
+  r'{"version":1,"notes":[{"id":"nova","content":"FICTICIO","content":"Outro"}]}',
+ ]) {
+  backup.writeAsStringSync(malformed);
+  for(final command in ['--notes-import-preview','--notes-import']) {
+   final result=Process.runSync(Platform.resolvedExecutable,
+    [Platform.script.toFilePath(),command,target.path,backup.path]);
+   if(result.exitCode!=2 || result.stdout!='' ||
+       (result.stderr as String).contains('FICTICIO') ||
+       target.listSync().length!=1 || base64Encode(note.readAsBytesSync())!=original ||
+       backup.readAsStringSync()!=malformed) {
+    throw StateError('Backup ambíguo aceito, divulgado ou alterado');
+   }
+   checks++;
+  }
+ }
+ // Repeated field names in separate objects, escaped characters in string
+ // values and an escaped but unique field name must still work.
+ backup.writeAsStringSync(
+  r'{"version":1,"notes":[{"\u0069d":"nova","content":"{\"id\":\"x\":[]}"}'
+  r',{"id":"outra","content":"Nota fictícia"}]}');
+ final result=Process.runSync(Platform.resolvedExecutable,
+  [Platform.script.toFilePath(),'--notes-import',target.path,backup.path]);
+ if(result.exitCode!=0 ||
+    File('${target.path}/nova.md').readAsStringSync()!='{"id":"x":[]}' ||
+    File('${target.path}/outra.md').readAsStringSync()!='Nota fictícia') {
+  throw StateError('Backup não ambíguo deve continuar válido');
+ }
+ return checks+1;
+}
+
 int testWholeNotebookCommandsCli(Directory temp) {
  final target=Directory('${temp.path}/relatorios')..createSync();
  final source=File('${target.path}/nota.md')..writeAsStringSync('# Nota fictícia');
@@ -682,7 +722,7 @@ void main(List<String> args) {
     }
     cliChecks++;
     if(searchNotes(temp,'rust').length!=1 || searchNotes(temp,'ausente').isNotEmpty) throw StateError('Teste falhou');
-    cliChecks+=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testMalformedBackupCli(temp)+testWholeNotebookCommandsCli(temp)+testStatsSummaryCli(temp)+testRawReadCli(temp)+testMetadataOnlyCli(temp)+testNotebookPathCli(temp)+testLegacyReadCli(temp)+testExplicitSourceFilesCli(temp);
+    cliChecks+=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testMalformedBackupCli(temp)+testAmbiguousBackupCli(temp)+testWholeNotebookCommandsCli(temp)+testStatsSummaryCli(temp)+testRawReadCli(temp)+testMetadataOnlyCli(temp)+testNotebookPathCli(temp)+testLegacyReadCli(temp)+testExplicitSourceFilesCli(temp);
    } finally {temp.deleteSync(recursive:true);}
    print('2 cenários originais + ' + runNotebookTests().toString() + ' cenários de notebook + $cliChecks de CLI OK'); return;
   }

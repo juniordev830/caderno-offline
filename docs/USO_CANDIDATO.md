@@ -69,7 +69,9 @@ pararam, preserve uma cópia de notas e temporários, confira os dados e só
 remova o marcador vazio residual quando não houver escritor ativo. Não
 apague temporários sem conferir recuperação. Uma falha durante a importação
 pode deixar restauração parcial. Retome com `--skip-identical` após prévia;
-essa opção recusa conflitos de conteúdo.
+essa opção recusa conflitos de conteúdo. Tanto prévia quanto importação
+recusam campos JSON repetidos antes de gravar, mesmo com nomes escapados
+equivalentes; o diagnóstico não revela os valores.
 
 Atualização: extraia nova versão em outra pasta; valide em caderno fictício.
 Conserve os originais, o backup verificado e a versão anterior para reversão.
