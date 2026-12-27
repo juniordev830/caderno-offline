@@ -25,6 +25,14 @@ texto no diagnóstico. Compare os bytes do caderno e do backup antes e
 depois. O self-test inclui essa regressão para sintaxe inválida e JSON
 truncado, além do erro no uso direto da classe Notebook.
 
+Em Linux com usuário sem privilégios de root, o self-test prepara nota e
+pasta fictícias temporariamente sem permissão de leitura, exercita as
+consultas e exportações da CLI, verifica código 2, stdout vazio e ausência
+de caminhos privados no stderr, e restaura as permissões antes de comparar
+os bytes originais. O teste de candidato repete essa proteção no executável
+AOT extraído do ZIP. Em plataformas sem essa condição o caso é omitido,
+não contado como aprovado.
+
 Para concorrência e integridade, execute `python3 tests/test_candidate.py`.
 O teste compila o código extraído do ZIP e tenta criar um ID único com 20
 processos independentes; somente a entrada do vencedor deve persistir

@@ -34,8 +34,11 @@ antes de gravar e, por padrão, não
 substitui notas existentes. A opção explícita de retomada pula notas idênticas.
 As fontes externas explícitas Markdown/JSON são verificadas como arquivos
 regulares antes da abertura, recusando links finais e arquivos especiais.
-Falhas de abertura têm diagnóstico sem caminho; backups são lidos em
-memória e as verificações não isolam pais hostis.
+Falhas de abertura de fontes explícitas têm diagnóstico sem caminho; backups
+são lidos em memória e as verificações não isolam pais hostis. A fronteira da
+CLI também converte exceções de acesso com caminho ou erro do sistema
+operacional em diagnóstico genérico, preservando os erros próprios sem
+caminho. Clientes diretos de Notebook devem cuidar dos seus próprios logs.
 Erros de sintaxe JSON são convertidos em um diagnóstico sem a fonte da
 exceção, antes de qualquer gravação, tanto na prévia quanto na importação.
 

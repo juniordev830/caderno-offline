@@ -94,7 +94,7 @@ flowchart TD
         G("Bloqueio exclusivo de gravação<br/>.caderno-offline.lock")
         D("Notas Markdown locais")
         E("Backup JSON versionado<br/>erros sem trechos das notas")
-        F("Saída JSON, contagens ou Markdown<br/>bin/main.dart")
+        F("Saída JSON, contagens ou Markdown<br/>diagnósticos de acesso sem caminho")
         P("Empacotamento de fontes permitidas<br/>scripts/package_cli.py")
         Z("ZIP e SHA-256<br/>coleta estável verificada")
         P -->|"valida origem e coleta"| Z
@@ -225,6 +225,12 @@ As fontes explícitas de Markdown e JSON devem ser arquivos regulares, sem
 link simbólico final; FIFO e outros arquivos especiais são recusados antes
 da leitura, com diagnóstico que não reproduz o caminho privado. Use fontes
 em diretórios confiáveis: a inspeção não impede troca concorrente de caminhos.
+Falhas de acesso do sistema de arquivos na CLI (por exemplo, nota ou pasta
+sem permissão de leitura) retornam código 2 sem reproduzir caminhos, nomes
+privados ou detalhes do sistema operacional. Os diagnósticos próprios de
+nota ausente e caderno ocupado permanecem específicos. Revise as permissões
+localmente; essa proteção não oculta os dados que o comando foi solicitado a
+exibir e não substitui o controle de acesso aos arquivos.
 A prévia e importação limitam o JSON inteiro a 16 MB (16.000.000 bytes UTF-8),
 incluindo escapes e espaços. A exportação aplica o mesmo teto (inclui a quebra
 de linha da CLI), sem emitir JSON parcial. O caderno pode conter mais notas
