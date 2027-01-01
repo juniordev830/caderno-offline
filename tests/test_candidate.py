@@ -75,6 +75,47 @@ class CandidateTests(unittest.TestCase):
                 self.assertTrue(changed)
                 self.assertFalse(destination.exists())
 
+    def test_bounds_source_size(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            source = root / 'source.dart'
+            destination = root / 'candidate.zip'
+            with patch.object(package_cli, 'ROOT', root), patch.object(
+                    package_cli, 'FILES', {'source.dart': source.name}):
+                source.write_bytes(b'x' * 2_000_000)
+                package_cli.build(destination)
+                self.assertTrue(destination.exists())
+                destination.unlink()
+                source.write_bytes(b'x' * 2_000_001)
+                with self.assertRaises(ValueError):
+                    package_cli.build(destination)
+                self.assertFalse(destination.exists())
+
+    def test_refuses_change_to_already_read_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            first, second = root / 'first.dart', root / 'second.dart'
+            first.write_bytes(b'first')
+            second.write_bytes(b'second')
+            destination = root / 'candidate.zip'
+            real_read = package_cli.read_source
+
+            def mutate(source):
+                data = real_read(source)
+                if source == second:
+                    first.write_bytes(b'changed after first read')
+                return data
+
+            with patch.object(package_cli, 'ROOT', root), patch.object(
+                    package_cli, 'FILES', {'first.dart': first.name,
+                                          'second.dart': second.name}), patch.object(
+                    package_cli, 'read_source', side_effect=mutate):
+                with self.assertRaises(ValueError):
+                    package_cli.build(destination)
+            self.assertFalse(destination.exists())
+            self.assertEqual(first.read_bytes(), b'changed after first read')
+            self.assertEqual(set(root.iterdir()), {first, second})
+
     def test_reproducible_package_and_restore(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -89,6 +130,7 @@ class CandidateTests(unittest.TestCase):
                                     capture_output=True, timeout=30)
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(a.read_bytes(), old)
+            self.assertEqual(set(root.iterdir()), {a, b})
             with zipfile.ZipFile(a) as archive:
                 self.assertEqual(set(archive.namelist()), {PREFIX + f for f in FILES})
                 self.assertIsNone(archive.testzip())
@@ -117,6 +159,19 @@ class CandidateTests(unittest.TestCase):
             listing = json.loads(run('--notes-search', notes, 'conteudo', '--metadata-only'))
             self.assertEqual(listing[0]['id'], 'aula')
             self.assertNotIn('content', listing[0])
+            self.assertEqual(json.loads(run('--notes-search', notes, 'conteudo', '--tag', 'estudo', '--count-only')), {'matches': 1})
+            self.assertEqual(json.loads(run('--notes-tag', notes, 'ausente', '--count-only')), {'matches': 0})
+            backlink = notes / 'fonte.md'
+            backlink_bytes = b'# Ficticia [[aula]] [[aula]]'
+            backlink.write_bytes(backlink_bytes)
+            self.assertEqual(json.loads(run('--notes-backlinks', notes, 'aula', '--count-only')),
+                             {'matches': 1})
+            self.assertEqual(json.loads(run('--notes-link-overview', notes)),
+                             {'notes': 2, 'linkedNotes': 2, 'isolatedNotes': 0,
+                              'existingLinks': 1, 'selfLinks': 0, 'missingLinks': 0})
+            self.assertEqual(backlink.read_bytes(), backlink_bytes)
+            self.assertEqual((notes / 'aula.md').read_bytes(), original)
+            backlink.unlink()
             summary = json.loads(run('--notes-stats', notes, '--summary-only'))
             self.assertEqual(summary, {'notes': 1, 'bytes': len(original),
                                        'distinctTags': 1, 'notesWithTags': 1})
@@ -160,6 +215,19 @@ class CandidateTests(unittest.TestCase):
             self.assertEqual(json.loads(standard.stdout)['content'],
                              original.decode('utf-8-sig'))
             self.assertEqual((restored / 'aula.md').read_bytes(), original)
+            if sys.platform.startswith(('linux', 'darwin')):
+                self.assertEqual((restored / 'aula.md').stat().st_mode & 0o777, 0o600)
+                # No chmod available: the earlier note must survive without
+                # emitting private temporary paths or leaving staging files.
+                failed = subprocess.run(
+                    [str(binary), '--notes-update', str(restored), 'aula', str(source)],
+                    env={**os.environ, 'PATH': str(root / 'missing-tools')},
+                    capture_output=True, timeout=10)
+                self.assertEqual(failed.returncode, 2, failed.stderr)
+                self.assertEqual(failed.stdout, b'')
+                self.assertNotIn(str(root).encode(), failed.stderr)
+                self.assertEqual((restored / 'aula.md').read_bytes(), original)
+                self.assertEqual({p.name for p in restored.iterdir()}, {'aula.md'})
             # Explicit source files must be regular and must not reveal paths.
             if os.name == 'posix':
                 pipe = root / 'synthetic-private-pipe'

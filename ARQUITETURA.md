@@ -64,3 +64,5 @@ Execute `dart analyze bin` e `dart run bin/main.dart --self-test` da raiz.
 O CI usa Dart 3.5.4. O guia de validação e os exemplos do README descrevem os
 cenários reproduzíveis. Interface móvel, sincronização e criptografia permanecem
 possibilidades futuras, não capacidades comprovadas.
+
+O panorama de links agrega pares direcionados únicos por origem, separando autorreferências e destinos ausentes; a união de origens e destinos existentes distintos determina notas conectadas. A CLI não emite IDs ou conteúdo nesse comando.

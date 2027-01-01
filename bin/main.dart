@@ -95,6 +95,36 @@ int testSearchCli(Directory temp) {
  return checks;
 }
 
+int testSearchCountCli(Directory temp) {
+ final notes=Directory('${temp.path}/contagem')..createSync();
+ for(var i=0;i<103;i++) {
+  File('${notes.path}/nota-$i.md').writeAsStringSync('# Título confidencial\nProgramação ${i<102 ? '#estudo' : '#outro'}');
+ }
+ ProcessResult execute(String command,String term,List<String> flags) => Process.runSync(
+  Platform.resolvedExecutable,
+  [Platform.script.toFilePath(),command,notes.path,term,...flags],
+ );
+ void count(String command,String term,List<String> flags,int expected) {
+  final result=execute(command,term,flags);
+  if(result.exitCode!=0 || jsonEncode(jsonDecode(result.stdout as String))!=jsonEncode({'matches':expected})) {
+   throw StateError('Contagem deve retornar somente o total, sem paginação ou dados de notas');
+  }
+ }
+ count('--notes-search','programacao',['--count-only'],103);
+ count('--notes-search','programacao',['--tag','ESTUDO','--count-only'],102);
+ count('--notes-tag','estudo',['--count-only'],102);
+ count('--notes-search','ausente',['--count-only'],0);
+ for(final flags in [['--limit','1','--count-only'],['--offset','0','--count-only'],
+     ['--metadata-only','--count-only'],['--count-only','--count-only']]) {
+  final result=execute('--notes-search','programacao',flags);
+  if(result.exitCode!=2 || result.stdout!='') throw StateError('Contagem incompatível deve falhar');
+ }
+ File('${notes.path}/z.md').writeAsBytesSync([0xC3,0x28]);
+ final invalid=execute('--notes-search','programacao',['--count-only']);
+ if(invalid.exitCode!=2 || invalid.stdout!='') throw StateError('Contagem deve rejeitar nota ilegível');
+ return 9;
+}
+
 int testListCli(Directory temp) {
  final notes=Directory('${temp.path}/lista')..createSync();
  for(final id in ['c', 'a', 'b']) {
@@ -172,14 +202,62 @@ int testBacklinksCli(Directory temp) {
    throw StateError('Backlinks deve rejeitar páginas inválidas');
   }
  }
+ final privateCount=execute(['--count-only']);
+ if(privateCount.exitCode!=0 ||
+     jsonEncode(jsonDecode(privateCount.stdout as String))!=jsonEncode({'matches':3})) {
+  throw StateError('Backlinks count-only deve contar fontes únicas, sem conteúdo');
+ }
+ for(final flags in [['--limit','1','--count-only'], ['--offset','0','--count-only'],
+   ['--metadata-only','--count-only'], ['--count-only','--count-only']]) {
+  final invalid=execute(flags);
+  if(invalid.exitCode!=2 || invalid.stdout!='') {
+   throw StateError('Backlinks count-only deve rejeitar opções incompatíveis');
+  }
+ }
+ File('${notes.path}/sem-links.md').writeAsStringSync('# Sem referências');
+ final zero=Process.runSync(Platform.resolvedExecutable,
+  [Platform.script.toFilePath(),'--notes-backlinks',notes.path,'sem-links','--count-only']);
+ if(zero.exitCode!=0 || jsonEncode(jsonDecode(zero.stdout as String))!=jsonEncode({'matches':0})) {
+  throw StateError('Backlinks count-only deve retornar zero para alvo sem referências');
+ }
+ final absent=Process.runSync(Platform.resolvedExecutable,
+  [Platform.script.toFilePath(),'--notes-backlinks',notes.path,'ausente','--count-only']);
+ if(absent.exitCode!=2 || absent.stdout!='') throw StateError('Alvo ausente deve falhar');
  File('${notes.path}/z.md').writeAsBytesSync([0xC3,0x28]);
- for(final flags in [['--limit','1'],['--limit','1','--metadata-only']]) {
+ for(final flags in [['--limit','1'],['--limit','1','--metadata-only'],['--count-only']]) {
   final invalidMarkdown=execute(flags);
   if(invalidMarkdown.exitCode!=2 || invalidMarkdown.stdout!='') {
    throw StateError('Uma página ainda deve sinalizar notas ilegíveis');
   }
  }
- return 14;
+ return 22;
+}
+
+int testLinkOverviewCli(Directory temp) {
+ final folder=Directory('${temp.path}/overview')..createSync();
+ ProcessResult run(List<String> flags)=>Process.runSync(Platform.resolvedExecutable,
+    [Platform.script.toFilePath(),'--notes-link-overview',folder.path,...flags]);
+ void expect(Map<String,int> expected) {
+   final result=run([]);
+   if(result.exitCode!=0 || jsonEncode(jsonDecode(result.stdout as String))!=jsonEncode(expected)) {
+     throw StateError('Resumo de links incorreto: ${result.stderr}');
+   }
+ }
+ expect({'notes':0,'linkedNotes':0,'isolatedNotes':0,'existingLinks':0,'selfLinks':0,'missingLinks':0});
+ final fixtures={'a':'[[b]] [[b]] [[a]] [[missing]]','b':'[[a]]','c':'[[c]] [[missing]]','d':'sem referências','e':'[[missing]]'};
+ for(final item in fixtures.entries) {
+   File('${folder.path}/${item.key}.md').writeAsStringSync(item.value);
+ }
+ expect({'notes':5,'linkedNotes':2,'isolatedNotes':3,'existingLinks':2,'selfLinks':2,'missingLinks':3});
+ for(final item in fixtures.entries) {
+   if(File('${folder.path}/${item.key}.md').readAsStringSync()!=item.value) throw StateError('Consulta alterou nota');
+ }
+ final invalid=run(['--extra']);
+ if(invalid.exitCode!=2 || invalid.stdout!='') throw StateError('Argumentos extras não permitidos');
+ File('${folder.path}/z.md').writeAsBytesSync([0xc3,0x28]);
+ final malformed=run([]);
+ if(malformed.exitCode!=2 || malformed.stdout!='') throw StateError('Nota inválida deve impedir resumo parcial');
+ return 5;
 }
 
 int testOutgoingLinksCli(Directory temp) {
@@ -781,7 +859,7 @@ void main(List<String> args) {
     }
     cliChecks++;
     if(searchNotes(temp,'rust').length!=1 || searchNotes(temp,'ausente').isNotEmpty) throw StateError('Teste falhou');
-    cliChecks+=testSearchCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testMalformedBackupCli(temp)+testAmbiguousBackupCli(temp)+testWholeNotebookCommandsCli(temp)+testStatsSummaryCli(temp)+testRawReadCli(temp)+testMetadataOnlyCli(temp)+testNotebookPathCli(temp)+testLegacyReadCli(temp)+testExplicitSourceFilesCli(temp)+testFilesystemDiagnosticsCli(temp);
+    cliChecks+=testSearchCli(temp)+testSearchCountCli(temp)+testListCli(temp)+testBacklinksCli(temp)+testLinkOverviewCli(temp)+testOutgoingLinksCli(temp)+testImportResumeCli(temp)+testExportRoundTripCli(temp)+testMarkdownSourceCli(temp)+testBackupUnicodeCli(temp)+testMalformedBackupCli(temp)+testAmbiguousBackupCli(temp)+testWholeNotebookCommandsCli(temp)+testStatsSummaryCli(temp)+testRawReadCli(temp)+testMetadataOnlyCli(temp)+testNotebookPathCli(temp)+testLegacyReadCli(temp)+testExplicitSourceFilesCli(temp)+testFilesystemDiagnosticsCli(temp);
    } finally {temp.deleteSync(recursive:true);}
    print('2 cenários originais + ' + runNotebookTests().toString() + ' cenários de notebook + $cliChecks de CLI OK'); return;
   }
@@ -823,9 +901,21 @@ void main(List<String> args) {
     case '--notes-tag':
      if(args.length<3) throw FormatException('Informe o termo de busca ou a tag');
      final metadataOnly=args.length>3 && args.last=='--metadata-only';
-     final flags=args.sublist(3,args.length-(metadataOnly ? 1 : 0));
+     final countOnly=args.length>3 && args.last=='--count-only';
+     final flags=args.sublist(3,args.length-((metadataOnly || countOnly) ? 1 : 0));
+     if(countOnly && flags.isNotEmpty &&
+         !(args[0]=='--notes-search' && flags.length==2 && flags[0]=='--tag')) {
+      throw const FormatException('Contagem não aceita paginação nem outros formatos de saída');
+     }
      final (offset, limit, tag)=parseSearchPage(flags,allowTag:args[0]=='--notes-search');
      if(args[0]=='--notes-search' && args[2].trim().isEmpty) throw const FormatException('Informe o termo de busca');
+     if(countOnly) {
+      final matches=args[0]=='--notes-search'
+        ? book.countMatches(args[2],tag:tag)
+        : book.countMatches('',tag:args[2]);
+      print(json.convert({'matches':matches}));
+      return;
+     }
      final notes=args[0]=='--notes-search'
        ? book.search(args[2],tag:tag,offset:offset,limit:limit)
        : book.search('',tag:args[2],offset:offset,limit:limit);
@@ -834,6 +924,10 @@ void main(List<String> args) {
       if(metadataOnly) record.remove('content');
       return record;
      }).toList()));
+     return;
+    case '--notes-link-overview':
+     if(args.length!=2) throw const FormatException('Informe apenas a pasta do caderno');
+     print(json.convert(book.linkOverview()));
      return;
     case '--notes-link-audit':
      if(args.length!=2) throw const FormatException('Informe apenas a pasta do caderno');
@@ -847,6 +941,10 @@ void main(List<String> args) {
      return;
     case '--notes-backlinks':
      if(args.length<3) throw FormatException('Informe o ID da nota alvo');
+     if(args.length==4 && args[3]=='--count-only') {
+      print(json.convert({'matches':book.countBacklinks(args[2])}));
+      return;
+     }
      final metadataOnly=args.length>3 && args.last=='--metadata-only';
      final flags=args.sublist(3,args.length-(metadataOnly ? 1 : 0));
      final List<NoteRecord> sources;

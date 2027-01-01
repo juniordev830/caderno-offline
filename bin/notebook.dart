@@ -284,6 +284,19 @@ class Notebook {
     try {
       final temp = File(staging.path + Platform.pathSeparator + 'nota.md');
       temp.writeAsStringSync(content, encoding: utf8, flush: true);
+      // The temporary folder is private; restrict the file before publishing
+      // it so replacement cannot silently broaden earlier Unix permissions.
+      if (Platform.isLinux || Platform.isMacOS) {
+        final ProcessResult result;
+        try {
+          result = Process.runSync('chmod', ['600', temp.absolute.path]);
+        } on ProcessException {
+          throw const FileSystemException('Não foi possível restringir permissões da nota');
+        }
+        if (result.exitCode != 0 || temp.statSync().mode & 0x1ff != 0x180) {
+          throw const FileSystemException('Não foi possível restringir permissões da nota');
+        }
+      }
       temp.renameSync(destination.path);
     } finally {
       staging.deleteSync(recursive: true);
@@ -321,11 +334,7 @@ class Notebook {
     String query, {String? tag, int offset = 0, int limit = 100}
   ) {
     _validatePage(offset, limit);
-    final term = foldSearchText(query.trim());
-    final selectedTag = tag?.trim().toLowerCase();
-    if (term.isEmpty && (selectedTag == null || selectedTag.isEmpty)) {
-      throw const FormatException('Informe termo ou tag');
-    }
+    final matches = _searchPredicate(query, tag);
     final files = _noteFiles();
     final ids = files.keys.toList()..sort();
     final page = <NoteRecord>[];
@@ -334,13 +343,7 @@ class Notebook {
     for (final id in ids) {
       final note = _record(files[id]!);
       if (page.length == limit) continue;
-      if (selectedTag != null && selectedTag.isNotEmpty &&
-          !note.tags.contains(selectedTag)) {
-        continue;
-      }
-      if (term.isNotEmpty && !foldSearchText(note.content).contains(term)) {
-        continue;
-      }
+      if (!matches(note)) continue;
       if (remainingOffset > 0) {
         remainingOffset--;
       } else {
@@ -348,6 +351,28 @@ class Notebook {
       }
     }
     return page;
+  }
+
+  bool Function(NoteRecord) _searchPredicate(String query, String? tag) {
+    final term = foldSearchText(query.trim());
+    final selectedTag = tag?.trim().toLowerCase();
+    if (term.isEmpty && (selectedTag == null || selectedTag.isEmpty)) {
+      throw const FormatException('Informe termo ou tag');
+    }
+    return (note) =>
+        (selectedTag == null || selectedTag.isEmpty || note.tags.contains(selectedTag)) &&
+        (term.isEmpty || foldSearchText(note.content).contains(term));
+  }
+
+  /// Count the entire matching set without retaining or returning note data.
+  /// Every note is validated, even when nothing matches.
+  int countMatches(String query, {String? tag}) {
+    final matches = _searchPredicate(query, tag);
+    var count = 0;
+    for (final file in _noteFiles().values) {
+      if (matches(_record(file))) count++;
+    }
+    return count;
   }
 
   /// Reports unique outgoing simple [[id]] links in first-mention order.
@@ -363,6 +388,22 @@ class Notebook {
           _file(target).path, followLinks: false,
         ) == FileSystemEntityType.file),
     ];
+  }
+
+  bool _hasBacklink(NoteRecord note, String id) =>
+      _linkPattern.allMatches(note.content).any((match) => match.group(1) == id);
+
+  /// Counts distinct source notes without returning or retaining their contents.
+  int countBacklinks(String id) {
+    _checkFolder();
+    _validateId(id);
+    read(id);
+    var count = 0;
+    for (final entry in _noteFiles().entries) {
+      if (entry.key == id) continue;
+      if (_hasBacklink(_record(entry.value), id)) count++;
+    }
+    return count;
   }
 
   /// List notes linking to an existing note via [[id]] syntax.
@@ -382,7 +423,7 @@ class Notebook {
       // Continue validating notes even after the requested page is full.
       final note = _record(files[sourceId]!);
       if (limit != null && sources.length == limit) continue;
-      if (!_linkPattern.allMatches(note.content).any((match) => match.group(1) == id)) {
+      if (!_hasBacklink(note, id)) {
         continue;
       }
       if (remainingOffset > 0) {
@@ -392,6 +433,39 @@ class Notebook {
       }
     }
     return sources;
+  }
+
+  /// Aggregate simple links without exposing note IDs or contents.
+  /// Each source/target pair is counted once, including self and broken links.
+  Map<String, int> linkOverview() {
+    final files = _noteFiles();
+    final linked = <String>{};
+    var existing = 0;
+    var self = 0;
+    var missing = 0;
+    for (final entry in files.entries) {
+      final targets = _linkPattern.allMatches(_readNoteContent(entry.value))
+          .map((match) => match.group(1)!).toSet();
+      for (final target in targets) {
+        if (target == entry.key) {
+          self++;
+        } else if (files.containsKey(target)) {
+          existing++;
+          linked.add(entry.key);
+          linked.add(target);
+        } else {
+          missing++;
+        }
+      }
+    }
+    return {
+      'notes': files.length,
+      'linkedNotes': linked.length,
+      'isolatedNotes': files.length - linked.length,
+      'existingLinks': existing,
+      'selfLinks': self,
+      'missingLinks': missing,
+    };
   }
 
   /// Counts distinct broken source/target pairs, without returning note data.
