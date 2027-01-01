@@ -6,6 +6,9 @@ não existe licença autoral declarada: não é autorização de distribuição
 comercial. O Dart SDK é instalado separadamente pelo operador.
 A construção a partir do checkout recusa fontes não regulares, aliases físicos
 ou mudanças detectadas por identidade, tamanho e metadados durante a leitura.
+Cada fonte é limitada a 2.000.000 bytes; o conjunto é reconferido antes da
+publicação exclusiva de um ZIP temporário por link físico. O destino precisa
+ser novo e estar em sistema de arquivos que suporte links físicos.
 Use checkout e destino confiáveis; esta verificação não bloqueia escritores
 externos nem garante um snapshot atômico das fontes.
 
@@ -36,7 +39,9 @@ dart run bin/main.dart --notes-read "$demo/restaurado" aula --markdown
 ```
 
 No Windows, configure ACLs privadas para a conta do operador. A aplicação
-não criptografa notas/backup nem altera permissões de arquivos existentes.
+não criptografa notas/backup. Em Linux e macOS, o comando `chmod` deve estar
+disponível: notas regravadas ou novas recebem modo 0600 antes da publicação;
+notas não regravadas permanecem intactas.
 A prévia, importação e exportação limitam o JSON inteiro a 16 MB,
 incluindo escapes e quebra de linha da CLI. Para exportar apenas uma seleção
 ou recuperar notas válidas de um caderno com outras ilegíveis, use
@@ -51,6 +56,9 @@ continuam presentes). A opção final também aceita paginação.
 Use `--notes-stats PASTA --summary-only` para devolver apenas contagens
 de notas, bytes, tags distintas e notas com tags, sem seus rótulos.
 A consulta ainda lê todas as notas; contagens podem revelar atividade.
+Em buscas por termo ou tag, acrescente `--count-only` ao final para obter
+apenas o total JSON `{"matches": N}`, incluindo resultados além de 100, sem
+paginação ou metadados. Pode combinar termo e `--tag`; não modifica notas.
 `--notes-create PASTA ID FONTE.md --metadata-only` e
 `--notes-update PASTA ID FONTE.md --metadata-only` omitem o campo `content`
 do recibo JSON, sem alterar o Markdown gravado. IDs, títulos, tags e datas
@@ -76,3 +84,7 @@ equivalentes; o diagnóstico não revela os valores.
 Atualização: extraia nova versão em outra pasta; valide em caderno fictício.
 Conserve os originais, o backup verificado e a versão anterior para reversão.
 Nenhuma migração de formato é necessária para essa receita.
+
+Para contar apenas notas que apontam para um alvo existente, use `--notes-backlinks PASTA ID --count-only` (JSON `{"matches": N}`, sem paginação, sem autorreferências e sem dados das notas).
+
+Panorama agregado (somente contagens): `dart run bin/main.dart --notes-link-overview PASTA`. Pares existentes entre notas distintas contam ligações direcionadas, autorreferências e referências ausentes são separados. Não imprime conteúdo nem IDs.

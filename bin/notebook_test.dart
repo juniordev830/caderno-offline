@@ -60,6 +60,18 @@ int runNotebookTests() {
     ensure(folder.listSync().length == 1, 'Arquivo não criado');
   }));
 
+  scenario('gravações Unix publicam notas privadas', () => withBook((book, folder) {
+    if (!(Platform.isLinux || Platform.isMacOS)) return;
+    final file = File('${folder.path}/privada.md');
+    book.create('privada', '# Nota fictícia');
+    ensure(file.statSync().mode & 0x1ff == 0x180, 'Criação deve usar 0600');
+    book.update('privada', '# Nova nota fictícia');
+    ensure(file.statSync().mode & 0x1ff == 0x180, 'Atualização deve usar 0600');
+    book.importJson('{"version":1,"notes":[{"id":"importada","content":"Fictícia"}]}');
+    ensure(File('${folder.path}/importada.md').statSync().mode & 0x1ff == 0x180,
+        'Importação deve usar 0600');
+  }));
+
   scenario('título Markdown', () => withBook((book, folder) {
     ensure(book.titleFor('x', '\n## Um título\ntexto') == 'Um título', 'Título');
   }));

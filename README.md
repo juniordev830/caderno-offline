@@ -48,16 +48,19 @@ python3 scripts/benchmark_cli.py
 ```
 
 O empacotador rejeita fontes não regulares, links simbólicos ou múltiplos
-links físicos e alterações detectadas durante a leitura, antes de criar o ZIP.
+links físicos, limita cada fonte a 2.000.000 bytes e reconfere o conjunto
+completo antes de publicar o ZIP temporário por link físico exclusivo.
+O destino deve ser novo, em sistema de arquivos que suporte links físicos.
 Use checkout e destino confiáveis: não é um snapshot atômico.
 O teste extrai dois ZIPs byte a byte iguais, confere os hashes, recusa
 sobrescrita e executa criação, consulta, exportação, prévia e restauração
 com dados sintéticos. Também compila o código extraído e executa 20 processos
 independentes tentando criar o mesmo ID: apenas um pode ter sucesso; a nota
 gravada deve corresponder exatamente à entrada vencedora. Não há licença autoral declarada nem autorização de
-distribuição comercial. Em Unix, use `umask 077` antes de criar notas e backups
-em diretórios privados; Windows requer ACLs adequadas. Dados existentes
-não têm permissões automaticamente alteradas. O backup permanece em claro.
+distribuição comercial. Em Linux e macOS, a CLI usa `chmod 600` nas notas temporárias antes de
+publicá-las (criação, edição e importação); se falhar, não publica aquela nota.
+Use `umask 077` para backups em diretórios privados; Windows requer ACLs
+adequadas. Notas não regravadas conservam suas permissões. O backup permanece em claro.
 O SDK Dart tem configuração própria de telemetria; para desativá-la use
 `dart --disable-analytics` antes de executar a CLI. Nenhuma nota é enviada
 pela aplicação.
@@ -89,15 +92,15 @@ Execute também `dart analyze bin` para verificar o código. O GitHub Actions re
 flowchart TD
     subgraph MAPA["Fluxo do projeto"]
         A("Pessoa no terminal")
-        B("CLI, busca legada, filtros e resumo<br/>bin/main.dart")
+        B("CLI, busca legada, filtros e contagens de busca, backlinks e panorama de links<br/>bin/main.dart")
         C("Validação de notas, seleção e backup 16 MB<br/>bin/notebook.dart")
         G("Bloqueio exclusivo de gravação<br/>.caderno-offline.lock")
-        D("Notas Markdown locais")
+        D("Notas Markdown locais<br/>modo 0600 ao gravar em Linux/macOS")
         E("Backup JSON versionado<br/>erros sem trechos das notas")
         F("Saída JSON, contagens ou Markdown<br/>diagnósticos de acesso sem caminho")
         P("Empacotamento de fontes permitidas<br/>scripts/package_cli.py")
         Z("ZIP e SHA-256<br/>coleta estável verificada")
-        P -->|"valida origem e coleta"| Z
+        P -->|"limita leitura, reconfere conjunto e publica exclusivamente"| Z
         A -->|"chama comando"| B
         B -->|"consulta ou atualiza o caderno"| C
         C -->|"lê"| D
@@ -215,6 +218,14 @@ Como último argumento, `--metadata-only` também funciona em `--notes-search`
 e `--notes-tag`, além de `--notes-backlinks`, preservando filtros e paginação. A busca ainda lê o corpo
 local para encontrar correspondências, mas não o inclui na saída.
 
+Para compartilhar apenas a quantidade total de notas correspondentes, use
+`--count-only` como último argumento (sem paginação ou `--metadata-only`):
+`dart run bin/main.dart --notes-search examples/notas engenharia --tag estudo --count-only`
+ou `dart run bin/main.dart --notes-tag examples/notas estudo --count-only`.
+O resultado é JSON `{"matches": N}`, sem IDs, títulos, etiquetas ou conteúdo.
+A contagem inclui todas as correspondências, mesmo além do limite padrão de 100;
+valida todas as notas e não modifica arquivos. Contagens podem revelar atividade.
+
 Os IDs aceitam apenas letras, números, hífen e underscore. Caminhos com `../`,
 links simbólicos e arquivos não Markdown são rejeitados ou ignorados.
 A pasta do caderno e todos os seus diretórios ancestrais devem ser caminhos
@@ -314,6 +325,14 @@ Para omitir o corpo das notas de origem, acrescente `--metadata-only` ao final,
 por exemplo `--notes-backlinks examples/notas ID --limit 20 --metadata-only`.
 IDs, títulos, etiquetas e datas continuam presentes; revise-os antes de compartilhar.
 
+Para compartilhar apenas a quantidade de notas que referenciam um alvo, use
+`dart run bin/main.dart --notes-backlinks examples/notas ID --count-only`.
+A saída JSON é `{"matches": N}`, sem títulos, IDs, tags, corpo ou datas.
+Cada nota de origem conta uma vez, ainda que repita o link; autorreferências
+são excluídas e o alvo deve existir. Todas as notas válidas do inventário
+são lidas e validadas, sem modificá-las. O modo não aceita paginação nem
+`--metadata-only`; contagens ainda podem revelar informações sobre o caderno.
+
 Execute `dart run bin/main.dart --self-test` para validar também os cenários de backlinks.
 
 ### Verificar os links que saem de uma nota
@@ -350,3 +369,7 @@ formato anterior e inclui o conteúdo.
 Como garantir que uma edição incompleta não comprometa a nota armazenada? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
 
 Mantido por [João Junior](https://github.com/juniordev830).
+
+### Panorama agregado de links
+
+`dart run bin/main.dart --notes-link-overview PASTA` conta notas, notas ligadas a outra nota existente (entrada ou saída), notas isoladas dessa rede, pares direcionados existentes, autorreferências e pares sem destino. Repetições do mesmo par contam uma vez; autorreferências e links ausentes não tornam uma nota conectada. Valida todas as notas antes de imprimir apenas números em JSON, sem mudar os arquivos. Não interpreta toda a sintaxe Markdown, não garante anonimização e não representa uma fotografia atômica de alterações externas simultâneas.
